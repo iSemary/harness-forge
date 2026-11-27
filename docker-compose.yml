@@ -1,0 +1,76 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: harnessforge_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: harnessforge
+      POSTGRES_PASSWORD: harnessforge_secret
+      POSTGRES_DB: harnessforge
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U harnessforge -d harnessforge"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/backend.Dockerfile
+    container_name: harnessforge_backend
+    restart: unless-stopped
+    environment:
+      - ENVIRONMENT=development
+      - DEBUG=True
+      - ROOT_DOMAIN=harness-forge.test
+      - DATABASE_URL=postgresql+asyncpg://harnessforge:harnessforge_secret@postgres:5432/harnessforge
+      - DATABASE_SYNC_URL=postgresql://harnessforge:harnessforge_secret@postgres:5432/harnessforge
+      - SECRET_KEY=super-secret-development-key-change-in-production-123456789
+      - ACCESS_TOKEN_EXPIRE_MINUTES=60
+      - REFRESH_TOKEN_EXPIRE_DAYS=7
+    volumes:
+      - ./backend:/workspace/backend
+    ports:
+      - "127.0.0.1:8001:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../infrastructure/docker/frontend.Dockerfile
+    container_name: harnessforge_frontend
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=development
+      - NEXT_PUBLIC_ROOT_DOMAIN=harness-forge.test
+      - NEXT_PUBLIC_API_URL=http://demo.harness-forge.test/api
+    volumes:
+      - ./frontend:/workspace/frontend
+      - /workspace/frontend/node_modules
+      - /workspace/frontend/.next
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - backend
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: harnessforge_nginx
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8085:80"
+    volumes:
+      - ./infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend
+      - frontend
+
+volumes:
+  postgres_data:

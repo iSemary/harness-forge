@@ -1,0 +1,3 @@
+"""
+Agents models template placeholder.
+"""

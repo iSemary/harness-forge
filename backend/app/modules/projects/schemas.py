@@ -1,0 +1,3 @@
+"""
+Projects schemas template placeholder.
+"""

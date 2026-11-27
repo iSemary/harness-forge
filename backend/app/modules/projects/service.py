@@ -1,0 +1,3 @@
+"""
+Projects service template placeholder.
+"""

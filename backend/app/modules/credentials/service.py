@@ -1,0 +1,3 @@
+"""
+Credentials service template placeholder.
+"""

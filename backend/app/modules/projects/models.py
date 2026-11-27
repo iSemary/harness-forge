@@ -1,0 +1,3 @@
+"""
+Projects models template placeholder.
+"""

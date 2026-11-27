@@ -1,0 +1,3 @@
+"""
+Credentials schemas template placeholder.
+"""

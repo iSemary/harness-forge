@@ -1,0 +1,3 @@
+"""
+Agents service template placeholder.
+"""

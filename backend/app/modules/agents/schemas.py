@@ -1,0 +1,3 @@
+"""
+Agents schemas template placeholder.
+"""
