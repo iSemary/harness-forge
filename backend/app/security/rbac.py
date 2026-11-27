@@ -64,7 +64,15 @@ async def get_current_actor(
     # 1. First attempt to resolve tenant from Host subdomain
     tenant = await get_optional_tenant(request, db)
 
-    # 2. If not found in Host header, check X-Tenant-ID header (for direct API / CLI clients)
+    # 2. Check X-Tenant-Slug header or hf_tenant_slug cookie (for localhost dev / direct API clients)
+    if not tenant:
+        x_tenant_slug = request.headers.get("x-tenant-slug") or request.cookies.get("hf_tenant_slug")
+        if x_tenant_slug:
+            t = await TenantService.get_by_slug(db, x_tenant_slug.strip().lower())
+            if t and t.is_active:
+                tenant = t
+
+    # 3. Check X-Tenant-ID header (for direct API / CLI clients)
     if not tenant:
         x_tenant_id = request.headers.get("x-tenant-id")
         if x_tenant_id:
@@ -74,7 +82,17 @@ async def get_current_actor(
             except ValueError:
                 pass
 
-    # 3. Handle super_admin actor
+    # 4. In DEBUG mode on localhost/127.0.0.1 without subdomain, fallback to 'demo' tenant
+    if not tenant:
+        from app.core.config import settings
+        host = (request.headers.get("host") or "").split(":")[0].lower()
+        if settings.DEBUG and host in ("localhost", "127.0.0.1"):
+            t = await TenantService.get_by_slug(db, "demo")
+            if t and t.is_active:
+                tenant = t
+
+    # 3. Handle super_admin actorRuntime Engine: v0.1.0-alpha · Apache 2.0
+
     if user.is_super_admin:
         return CurrentActor(
             user_id=user.id,

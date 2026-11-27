@@ -24,17 +24,21 @@ async def get_optional_tenant(
     db: AsyncSession = Depends(get_db),
 ) -> Tenant | None:
     """
-    Extract tenant slug strictly from Host header if a tenant subdomain is present.
-    Does not raise an error if Host is the root domain.
+    Extract tenant slug from Host subdomain, X-Tenant-Slug header, or hf_tenant_slug cookie.
+    Does not raise an error if Host is the root domain and no tenant context is provided.
     """
     host = request.headers.get("host") or request.headers.get("x-forwarded-host")
-    slug = extract_subdomain_from_host(host)
+    slug = (
+        extract_subdomain_from_host(host)
+        or request.headers.get("x-tenant-slug")
+        or request.cookies.get("hf_tenant_slug")
+    )
     if not slug:
         current_tenant_slug.set(None)
         current_tenant_id.set(None)
         return None
 
-    tenant = await TenantService.get_by_slug(db, slug)
+    tenant = await TenantService.get_by_slug(db, slug.strip().lower())
     if tenant and tenant.is_active:
         current_tenant_slug.set(tenant.slug)
         current_tenant_id.set(tenant.id)
@@ -48,11 +52,16 @@ async def get_current_tenant(
     db: AsyncSession = Depends(get_db),
 ) -> Tenant:
     """
-    Strict subdomain tenant dependency.
-    Fails with 400/404 if request is made from root domain or invalid tenant.
+    Strict tenant dependency.
+    Resolves from subdomain, X-Tenant-Slug header, or hf_tenant_slug cookie.
+    Fails with 400/404 if request is made without tenant context or for invalid tenant.
     """
     host = request.headers.get("host") or request.headers.get("x-forwarded-host")
-    slug = extract_subdomain_from_host(host)
+    slug = (
+        extract_subdomain_from_host(host)
+        or request.headers.get("x-tenant-slug")
+        or request.cookies.get("hf_tenant_slug")
+    )
 
     if not slug:
         raise HTTPException(
@@ -60,11 +69,12 @@ async def get_current_tenant(
             detail="A tenant subdomain is required to access this endpoint (e.g. [tenant].harness-forge.test).",
         )
 
-    tenant = await TenantService.get_by_slug(db, slug)
+    clean_slug = slug.strip().lower()
+    tenant = await TenantService.get_by_slug(db, clean_slug)
     if not tenant:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Tenant '{slug}' was not found.",
+            detail=f"Tenant '{clean_slug}' was not found.",
         )
 
     if not tenant.is_active:

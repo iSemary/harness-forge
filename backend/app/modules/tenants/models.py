@@ -4,13 +4,13 @@ from typing import TYPE_CHECKING
 from sqlalchemy import JSON, Boolean, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.database import Base, TimestampMixin
+from app.core.database import Base, SoftDeleteMixin, TimestampMixin
 
 if TYPE_CHECKING:
     from app.modules.memberships.models import Membership
 
 
-class Tenant(Base, TimestampMixin):
+class Tenant(Base, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "tenants"
 
     id: Mapped[uuid.UUID] = mapped_column(

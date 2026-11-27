@@ -45,6 +45,10 @@ class Permission(StrEnum):
     CREDENTIALS_READ = "credentials:read"
     CREDENTIALS_MANAGE = "credentials:manage"
 
+    # Settings
+    SETTINGS_READ = "settings:read"
+    SETTINGS_MANAGE = "settings:manage"
+
 
 # All defined permissions
 ALL_PERMISSIONS: frozenset[Permission] = frozenset(Permission)
@@ -75,6 +79,8 @@ ROLE_PERMISSIONS: dict[RoleEnum, frozenset[Permission]] = {
         Permission.DEPLOYMENTS_MANAGE,
         Permission.CREDENTIALS_READ,
         Permission.CREDENTIALS_MANAGE,
+        Permission.SETTINGS_READ,
+        Permission.SETTINGS_MANAGE,
     }),
 
     RoleEnum.DEVELOPER: frozenset({
@@ -92,6 +98,7 @@ ROLE_PERMISSIONS: dict[RoleEnum, frozenset[Permission]] = {
         Permission.DEPLOYMENTS_MANAGE,
         Permission.CREDENTIALS_READ,
         Permission.CREDENTIALS_MANAGE,
+        Permission.SETTINGS_READ,
     }),
 
     RoleEnum.PROJECT_MANAGER: frozenset({
@@ -108,6 +115,7 @@ ROLE_PERMISSIONS: dict[RoleEnum, frozenset[Permission]] = {
         Permission.EXECUTIONS_REVIEW,
         Permission.DEPLOYMENTS_READ,
         Permission.CREDENTIALS_READ,
+        Permission.SETTINGS_READ,
     }),
 
     RoleEnum.REVIEWER: frozenset({
@@ -119,6 +127,7 @@ ROLE_PERMISSIONS: dict[RoleEnum, frozenset[Permission]] = {
         Permission.EXECUTIONS_REVIEW,
         Permission.DEPLOYMENTS_READ,
         Permission.CREDENTIALS_READ,
+        Permission.SETTINGS_READ,
     }),
 }
 

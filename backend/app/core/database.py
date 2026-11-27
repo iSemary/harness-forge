@@ -45,6 +45,16 @@ class TenantScopedMixin:
     )
 
 
+class SoftDeleteMixin:
+    """Mixin adding soft-delete support via deleted_at timestamp."""
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        default=None,
+        nullable=True,
+        index=True,
+    )
+
+
 engine = create_async_engine(
     settings.DATABASE_URL,
     echo=settings.DEBUG,

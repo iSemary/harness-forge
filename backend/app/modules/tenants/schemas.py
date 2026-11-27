@@ -1,8 +1,8 @@
-import uuid
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 
 class TenantBase(BaseModel):
@@ -17,8 +17,9 @@ class TenantBase(BaseModel):
 
 
 class TenantCreate(TenantBase):
-    plan: str | None = "starter"
-    settings: dict[str, Any] | None = None
+    plan: str = "starter"
+    is_active: bool = True
+    settings: dict[str, Any] = Field(default_factory=dict)
 
 
 class TenantUpdate(BaseModel):
@@ -31,9 +32,15 @@ class TenantUpdate(BaseModel):
 class TenantResponse(TenantBase):
     model_config = ConfigDict(from_attributes=True)
 
-    id: uuid.UUID
+    id: UUID
     is_active: bool
     plan: str
     settings: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime
     updated_at: datetime
+    deleted_at: datetime | None = None
+
+    @computed_field
+    @property
+    def uuid(self) -> str:
+        return str(self.id)
