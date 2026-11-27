@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/shared/theme-provider";
 import "./globals.css";
 
@@ -10,32 +11,21 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "HarnessForge — Autonomous AI Agent Infrastructure & Runtime",
+  title: "HarnessForge - Autonomous AI Agent Infrastructure & Runtime",
   description:
-    "From an idea to a production-ready AI agent — all in one place. The open-source platform to build, customize, deploy, and manage autonomous AI agents.",
-  keywords: [
-    "AI agents",
-    "autonomous agents",
-    "agent runtime",
-    "LLM orchestration",
-    "agent studio",
-    "open source AI",
-    "multi-tenant agents",
-  ],
-  authors: [{ name: "HarnessForge Team" }],
-  openGraph: {
-    title: "HarnessForge — Autonomous AI Agent Infrastructure & Runtime",
-    description:
-      "From an idea to a production-ready AI agent — all in one place. Build, customize, deploy, and manage AI agents with visual tools, prompts, or custom code.",
-    url: "https://harness-forge.test",
-    siteName: "HarnessForge",
-    type: "website",
+    "From an idea to a production-ready AI agent - all in one place. The open-source platform to build, customize, deploy, and manage autonomous AI agents.",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
   },
-  twitter: {
-    card: "summary_large_image",
-    title: "HarnessForge — Autonomous AI Agent Infrastructure & Runtime",
-    description: "From an idea to a production-ready AI agent — all in one place.",
-  },
+  manifest: "/site.webmanifest",
 };
 
 export default function RootLayout({
@@ -45,14 +35,18 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={inter.variable} suppressHydrationWarning>
-      <body className="min-h-screen bg-background text-foreground antialiased font-sans">
+      <body
+        className="min-h-screen bg-background text-foreground antialiased font-sans"
+        suppressHydrationWarning
+      >
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"
-          enableSystem
+          enableSystem={false}
           disableTransitionOnChange
         >
           {children}
+          <Toaster richColors position="top-right" />
         </ThemeProvider>
       </body>
     </html>

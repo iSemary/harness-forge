@@ -33,6 +33,14 @@ export function middleware(req: NextRequest) {
     }
   }
 
+  // If on root domain without subdomain, check hf_tenant_slug cookie
+  if (!tenantSlug) {
+    const cookieSlug = req.cookies.get("hf_tenant_slug")?.value;
+    if (cookieSlug && /^[a-zA-Z0-9]+$/.test(cookieSlug)) {
+      tenantSlug = cookieSlug;
+    }
+  }
+
   // Pass tenant slug in custom header for Server Components
   const requestHeaders = new Headers(req.headers);
   if (tenantSlug) {
