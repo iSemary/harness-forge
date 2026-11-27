@@ -2,14 +2,16 @@
 
 import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { fadeUp, staggerContainer } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-interface RevealProps extends React.HTMLAttributes<HTMLDivElement> {
+interface RevealProps {
   children: React.ReactNode;
+  className?: string;
   delay?: number;
   duration?: number;
   yOffset?: number;
+  id?: string;
+  style?: React.CSSProperties;
 }
 
 export function Reveal({
@@ -18,13 +20,14 @@ export function Reveal({
   delay = 0,
   duration = 0.6,
   yOffset = 24,
-  ...props
+  id,
+  style,
 }: RevealProps) {
   const shouldReduceMotion = useReducedMotion();
 
   if (shouldReduceMotion) {
     return (
-      <div className={className} {...props}>
+      <div id={id} style={style} className={className}>
         {children}
       </div>
     );
@@ -32,40 +35,69 @@ export function Reveal({
 
   return (
     <motion.div
+      id={id}
+      style={style}
       initial={{ opacity: 0, y: yOffset }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
+      viewport={{ once: true, amount: 0.05 }}
       transition={{
         duration,
         delay,
         ease: [0.22, 1, 0.36, 1],
       }}
       className={cn(className)}
-      {...props}
     >
       {children}
     </motion.div>
   );
 }
 
-interface RevealStaggerProps extends React.HTMLAttributes<HTMLDivElement> {
+interface RevealStaggerProps {
   children: React.ReactNode;
+  className?: string;
   stagger?: number;
   delay?: number;
+  id?: string;
+  style?: React.CSSProperties;
 }
 
 export function RevealStagger({
   children,
   className,
-  stagger = 0.08,
-  delay = 0,
-  ...props
+  id,
+  style,
 }: RevealStaggerProps) {
+  return (
+    <div id={id} style={style} className={cn(className)}>
+      {children}
+    </div>
+  );
+}
+
+interface RevealItemProps {
+  children: React.ReactNode;
+  className?: string;
+  delay?: number;
+  duration?: number;
+  yOffset?: number;
+  id?: string;
+  style?: React.CSSProperties;
+}
+
+export function RevealItem({
+  children,
+  className,
+  delay = 0,
+  duration = 0.6,
+  yOffset = 20,
+  id,
+  style,
+}: RevealItemProps) {
   const shouldReduceMotion = useReducedMotion();
 
   if (shouldReduceMotion) {
     return (
-      <div className={className} {...props}>
+      <div id={id} style={style} className={className}>
         {children}
       </div>
     );
@@ -73,35 +105,18 @@ export function RevealStagger({
 
   return (
     <motion.div
-      variants={staggerContainer(stagger, delay)}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, margin: "-80px" }}
+      id={id}
+      style={style}
+      initial={{ opacity: 0, y: yOffset }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{
+        duration,
+        delay,
+        ease: [0.22, 1, 0.36, 1],
+      }}
       className={cn(className)}
-      {...props}
     >
-      {children}
-    </motion.div>
-  );
-}
-
-export function RevealItem({
-  children,
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
-  const shouldReduceMotion = useReducedMotion();
-
-  if (shouldReduceMotion) {
-    return (
-      <div className={className} {...props}>
-        {children}
-      </div>
-    );
-  }
-
-  return (
-    <motion.div variants={fadeUp} className={cn(className)} {...props}>
       {children}
     </motion.div>
   );

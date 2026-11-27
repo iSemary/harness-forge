@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, Menu, X } from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
 import { Logo } from "@/components/shared/logo";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -12,10 +13,11 @@ import { cn } from "@/lib/utils";
 export function Navbar() {
   const [isScrolled, setIsScrolled] = React.useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [hoveredLink, setHoveredLink] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+      setIsScrolled(window.scrollY > 25);
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
@@ -27,27 +29,39 @@ export function Navbar() {
   const closeMobile = () => setMobileMenuOpen(false);
 
   return (
-    <header
-      className={cn(
-        "sticky top-0 z-50 w-full transition-all duration-300",
-        isScrolled
-          ? "border-b border-border/80 bg-background/85 shadow-2xs backdrop-blur-md"
-          : "border-b border-transparent bg-transparent"
-      )}
-    >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-50 w-full transition-all duration-300 px-4 sm:px-6 pt-3 pb-2">
+      <div
+        className={cn(
+          "mx-auto flex items-center justify-between transition-all duration-300",
+          isScrolled
+            ? "max-w-5xl rounded-full border border-border/80 bg-background/85 px-6 py-2.5 shadow-lg backdrop-blur-md"
+            : "max-w-7xl px-2 py-2 border-transparent bg-transparent"
+        )}
+      >
         {/* Brand */}
         <Logo />
 
-        {/* Centered Navigation Links */}
-        <nav className="hidden items-center gap-7 md:flex" aria-label="Main Navigation">
+        {/* Centered Navigation Links with Sliding Indicator */}
+        <nav
+          className="hidden items-center gap-1 md:flex"
+          aria-label="Main Navigation"
+          onMouseLeave={() => setHoveredLink(null)}
+        >
           {NAV_LINKS.map((link) => (
             <a
               key={link.label}
               href={link.href}
-              className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              onMouseEnter={() => setHoveredLink(link.label)}
+              className="relative rounded-full px-4 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
-              {link.label}
+              {hoveredLink === link.label && (
+                <motion.span
+                  layoutId="navbar-indicator"
+                  className="absolute inset-0 rounded-full bg-surface-elevated border border-border/60"
+                  transition={{ type: "spring", stiffness: 350, damping: 30 }}
+                />
+              )}
+              <span className="relative z-10">{link.label}</span>
             </a>
           ))}
         </nav>
@@ -59,7 +73,7 @@ export function Navbar() {
             variant="outline"
             size="icon"
             asChild
-            className="h-9 w-9 border-border/70 bg-card/60 text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors"
+            className="h-9 w-9 rounded-full border-border/70 bg-card/60 text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors"
           >
             <a
               href="https://github.com/isemary/harness-forge"
@@ -67,11 +81,7 @@ export function Navbar() {
               rel="noreferrer"
               aria-label="GitHub Repository"
             >
-              <svg
-                className="h-4 w-4 fill-current"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
+              <svg className="size-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   fillRule="evenodd"
                   clipRule="evenodd"
@@ -89,9 +99,9 @@ export function Navbar() {
             variant="ghost"
             size="sm"
             asChild
-            className="text-muted-foreground hover:text-foreground"
+            className="rounded-full text-muted-foreground hover:text-foreground"
           >
-            <a href="http://demo.harness-forge.test">Log in</a>
+            <Link href="/login">Log in</Link>
           </Button>
 
           {/* Sign up Primary Button */}
@@ -99,11 +109,9 @@ export function Navbar() {
             variant="primary"
             size="sm"
             asChild
-            className="font-semibold shadow-glow-sm"
+            className="rounded-full font-semibold shadow-glow-sm"
           >
-            <a href="http://demo.harness-forge.test">
-              Sign up
-            </a>
+            <Link href="/register">Sign up</Link>
           </Button>
         </div>
 
@@ -114,7 +122,7 @@ export function Navbar() {
             variant="outline"
             size="icon"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="h-9 w-9 border-border/70"
+            className="size-9 rounded-full border-border/70"
             aria-label="Toggle menu"
           >
             {mobileMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
@@ -122,38 +130,46 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="border-b border-border/80 bg-background/95 px-4 pt-3 pb-6 shadow-md backdrop-blur-md sm:hidden">
-          <nav className="flex flex-col space-y-3" aria-label="Mobile Navigation">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.label}
-                href={link.href}
-                onClick={closeMobile}
-                className="text-base font-medium text-muted-foreground transition-colors hover:text-foreground"
-              >
-                {link.label}
-              </a>
-            ))}
-            <div className="pt-4 border-t border-border/60 flex flex-col gap-2.5">
-              <Button variant="outline" asChild className="w-full justify-center">
-                <a href="https://github.com/isemary/harness-forge" target="_blank" rel="noreferrer">
-                  GitHub Repository
+      {/* Mobile Animated Sheet */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.25 }}
+            className="mt-2 rounded-2xl border border-border/80 bg-card/95 p-5 shadow-xl backdrop-blur-xl sm:hidden"
+          >
+            <nav className="flex flex-col space-y-3" aria-label="Mobile Navigation">
+              {NAV_LINKS.map((link) => (
+                <a
+                  key={link.label}
+                  href={link.href}
+                  onClick={closeMobile}
+                  className="rounded-lg px-3 py-2 text-base font-medium text-muted-foreground transition-colors hover:bg-surface-elevated hover:text-foreground"
+                >
+                  {link.label}
                 </a>
-              </Button>
-              <Button variant="ghost" asChild className="w-full justify-center">
-                <a href="http://demo.harness-forge.test">Log in</a>
-              </Button>
-              <Button variant="primary" asChild className="w-full justify-center">
-                <a href="http://demo.harness-forge.test">
-                  Sign up <ArrowRight className="ml-1.5 size-4" />
-                </a>
-              </Button>
-            </div>
-          </nav>
-        </div>
-      )}
+              ))}
+              <div className="pt-4 border-t border-border/60 flex flex-col gap-2.5">
+                <Button variant="outline" asChild className="w-full justify-center rounded-xl">
+                  <a href="https://github.com/isemary/harness-forge" target="_blank" rel="noreferrer">
+                    GitHub Repository
+                  </a>
+                </Button>
+                <Button variant="ghost" asChild className="w-full justify-center rounded-xl">
+                  <Link href="/login" onClick={closeMobile}>Log in</Link>
+                </Button>
+                <Button variant="primary" asChild className="w-full justify-center rounded-xl">
+                  <Link href="/register" onClick={closeMobile}>
+                    Sign up <ArrowRight className="ml-1.5 size-4" />
+                  </Link>
+                </Button>
+              </div>
+            </nav>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

@@ -13,10 +13,10 @@ import {
   Settings,
   Search,
   ChevronRight,
-  Boxes,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { LogoIcon } from "@/components/shared/logo";
 
 interface NavItem {
   label: string;
@@ -113,23 +113,25 @@ export function Sidebar({
     >
       {/* Brand Header */}
       <div className="h-14 flex items-center px-4 border-b border-border/80 gap-2.5">
-        <div className="h-8 w-8 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 flex items-center justify-center font-bold text-sm shrink-0 shadow-2xs">
-          <Boxes className="h-4 w-4" />
-        </div>
-        {!isCollapsed && (
-          <div className="min-w-0 flex-1 flex items-center justify-between">
-            <div className="truncate">
-              <span className="text-sm font-semibold text-foreground tracking-tight block">
-                HarnessForge
-              </span>
-            </div>
-            {tenantSlug && (
-              <Badge variant="outline" className="text-[10px] font-mono px-1.5 py-0">
-                @{tenantSlug}
-              </Badge>
-            )}
+        <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 group">
+          <div className="size-8 flex items-center justify-center shrink-0">
+            <LogoIcon size={28} />
           </div>
-        )}
+          {!isCollapsed && (
+            <div className="min-w-0 flex-1 flex items-center justify-between">
+              <div className="truncate">
+                <span className="text-sm font-semibold text-foreground tracking-tight block">
+                  Harness<span className="text-primary" style={{ color: "var(--primary)" }}>Forge</span>
+                </span>
+              </div>
+              {tenantSlug && (
+                <Badge variant="outline" className="text-[10px] font-mono px-1.5 py-0 ml-2">
+                  @{tenantSlug}
+                </Badge>
+              )}
+            </div>
+          )}
+        </Link>
       </div>
 
       {/* Quick Command Trigger */}
