@@ -1,20 +1,20 @@
 import uuid
-from typing import Optional, AsyncGenerator
+
 from fastapi import Depends, HTTPException, Request, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.security import decode_token
-from app.security.tenant_context import (
-    extract_subdomain_from_host,
-    current_tenant_slug,
-    current_tenant_id,
-)
+from app.modules.memberships.models import Membership, User
+from app.modules.memberships.service import MembershipService, UserService
 from app.modules.tenants.models import Tenant
 from app.modules.tenants.service import TenantService
-from app.modules.memberships.models import User, Membership
-from app.modules.memberships.service import UserService, MembershipService
+from app.security.tenant_context import (
+    current_tenant_id,
+    current_tenant_slug,
+    extract_subdomain_from_host,
+)
 
 security_scheme = HTTPBearer(auto_error=False)
 
@@ -22,7 +22,7 @@ security_scheme = HTTPBearer(auto_error=False)
 async def get_optional_tenant(
     request: Request,
     db: AsyncSession = Depends(get_db),
-) -> Optional[Tenant]:
+) -> Tenant | None:
     """
     Extract tenant slug strictly from Host header if a tenant subdomain is present.
     Does not raise an error if Host is the root domain.
@@ -81,7 +81,7 @@ async def get_current_tenant(
 
 async def get_current_user(
     request: Request,
-    token_auth: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
+    token_auth: HTTPAuthorizationCredentials | None = Depends(security_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> User:
     """Extract authenticated user from Bearer header or HttpOnly cookie."""
@@ -104,8 +104,8 @@ async def get_current_user(
         if not user_id_str:
             raise HTTPException(status_code=401, detail="Invalid token subject")
         user_id = uuid.UUID(user_id_str)
-    except Exception:
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    except Exception as err:
+        raise HTTPException(status_code=401, detail="Invalid or expired token") from err
 
     user = await UserService.get_by_id(db, user_id)
     if not user or not user.is_active:
@@ -121,7 +121,7 @@ async def get_current_tenant_membership(
 ) -> Membership:
     """Ensure current authenticated user is an active member of the resolved tenant."""
     membership = await MembershipService.get_membership(db, user.id, tenant.id)
-    if not membership and not user.is_superuser:
+    if not membership and not user.is_super_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"User '{user.email}' is not a member of tenant '{tenant.slug}'.",

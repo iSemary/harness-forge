@@ -1,17 +1,17 @@
 import asyncio
 import uuid
-import pytest
+
 import pytest_asyncio
-from httpx import AsyncClient, ASGITransport
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 import app.models  # Ensures all ORM models are registered
-from app.main import app
 from app.core.database import Base, get_db
 from app.core.security import hash_password
+from app.main import app
+from app.modules.memberships.models import Membership, User
 from app.modules.tenants.models import Tenant
-from app.modules.memberships.models import User, Membership
 
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
@@ -60,7 +60,7 @@ async def setup_db():
             full_name="Tester",
             hashed_password=hash_password("Password123!"),
             is_active=True,
-            is_superuser=False,
+            is_super_admin=False,
         )
         session.add(user)
         await session.flush()
@@ -69,7 +69,7 @@ async def setup_db():
             id=uuid.uuid4(),
             user_id=user.id,
             tenant_id=tenant.id,
-            role="owner",
+            role="admin",
         )
         session.add(membership)
         await session.commit()

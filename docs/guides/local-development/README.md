@@ -42,8 +42,8 @@ docker compose exec backend python scripts/seed.py
 ## 4. Local Access URLs
 - **Onboarding**: [http://harness-forge.test](http://harness-forge.test) (or `:8085`)
 - **Demo Workspace**: [http://demo.harness-forge.test](http://demo.harness-forge.test) (or `:8085`)
-- **Backend API Health**: [http://demo.harness-forge.test/api/v1/health](http://demo.harness-forge.test/api/v1/health) (or `:8085/api/v1/health`)
-- **Interactive Swagger Docs**: [http://demo.harness-forge.test/api/docs](http://demo.harness-forge.test/api/docs) (or `:8085/api/docs`)
+- **Backend API Health**: [http://demo.harness-forge.test/apis/v1/health](http://demo.harness-forge.test/apis/v1/health) (or `:8085/apis/v1/health`)
+- **Interactive Swagger Docs**: [http://demo.harness-forge.test/docs](http://demo.harness-forge.test/docs) (or `:8085/docs`)
 
 ---
 

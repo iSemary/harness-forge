@@ -1,18 +1,20 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import get_current_user
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import create_access_token, create_refresh_token
-from app.api.deps import get_current_user
 from app.modules.memberships.models import User
-from app.modules.memberships.schemas import UserLogin, UserResponse, TokenResponse
+from app.modules.memberships.schemas import TokenResponse, UserLogin, UserResponse
 from app.modules.memberships.service import UserService
+from app.security.rbac import public_endpoint
 
 router = APIRouter()
 
 
 @router.post("/login", response_model=TokenResponse)
+@public_endpoint
 async def login(
     payload: UserLogin,
     response: Response,
@@ -63,6 +65,7 @@ async def get_current_user_profile(
 
 
 @router.post("/logout")
+@public_endpoint
 async def logout(response: Response) -> dict:
     response.delete_cookie(
         key="access_token",

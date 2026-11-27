@@ -1,17 +1,16 @@
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 
 import app.models
+from app.api.v1.router import api_v1_router
 from app.core.config import settings
-from app.core.exceptions import TenantHTTPException
 from app.security.tenant_context import (
-    extract_subdomain_from_host,
     current_tenant_slug,
+    extract_subdomain_from_host,
 )
-from app.api.v1.api import api_router
 
 
 @asynccontextmanager
@@ -25,9 +24,9 @@ app = FastAPI(
     title=settings.PROJECT_NAME,
     description="Multi-tenant agent execution and orchestration API",
     version="0.1.0",
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
-    openapi_url="/api/openapi.json",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
     lifespan=lifespan,
 )
 
@@ -62,8 +61,9 @@ async def tenant_context_middleware(request: Request, call_next):
         current_tenant_slug.reset(token)
 
 
-@app.get("/api/health", tags=["Root"])
-async def root_health():
+# Root infrastructure probes (unversioned)
+@app.get("/health", tags=["Root"])
+async def root_liveness():
     return {
         "status": "healthy",
         "service": "harnessforge-backend",
@@ -71,5 +71,13 @@ async def root_health():
     }
 
 
-# Include V1 API router
-app.include_router(api_router, prefix=settings.API_V1_STR)
+@app.get("/ready", tags=["Root"])
+async def root_readiness():
+    return {
+        "status": "ready",
+        "service": "harnessforge-backend",
+    }
+
+
+# Include versioned V1 API router under /apis/v1
+app.include_router(api_v1_router, prefix=settings.API_V1_PREFIX)

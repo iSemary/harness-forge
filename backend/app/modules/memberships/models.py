@@ -1,9 +1,14 @@
 import uuid
-from typing import List
-from sqlalchemy import Boolean, ForeignKey, String, UniqueConstraint
+from typing import TYPE_CHECKING
+
+from sqlalchemy import JSON, Boolean, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, TimestampMixin
+from app.security.permissions import RoleEnum
+
+if TYPE_CHECKING:
+    from app.modules.tenants.models import Tenant
 
 
 class User(Base, TimestampMixin):
@@ -32,13 +37,13 @@ class User(Base, TimestampMixin):
         default=True,
         nullable=False,
     )
-    is_superuser: Mapped[bool] = mapped_column(
+    is_super_admin: Mapped[bool] = mapped_column(
         Boolean,
         default=False,
         nullable=False,
     )
 
-    memberships: Mapped[List["Membership"]] = relationship(
+    memberships: Mapped[list["Membership"]] = relationship(
         "Membership",
         back_populates="user",
         cascade="all, delete-orphan",
@@ -67,8 +72,13 @@ class Membership(Base, TimestampMixin):
     )
     role: Mapped[str] = mapped_column(
         String(50),
-        default="member",
+        default=RoleEnum.REVIEWER.value,
         nullable=False,
+    )
+    permissions_override: Mapped[dict | None] = mapped_column(
+        JSON,
+        nullable=True,
+        default=None,
     )
 
     user: Mapped["User"] = relationship(

@@ -14,7 +14,9 @@ All incoming traffic reaches the reverse proxy (Nginx) listening on port 80:
 - **Tenant Subdomains (`[subdomain].harness-forge.test`)**:
   - Automatically mapped by Nginx:
     - `/` -> Next.js frontend (`src/app/(app)`).
-    - `/api/*` -> FastAPI backend.
+    - `/apis/*` -> FastAPI backend (versioned endpoints).
+    - `/docs`, `/redoc`, `/openapi.json` -> Interactive API documentation.
+    - `/health`, `/ready` -> Infrastructure probes.
   - Next.js middleware inspects `Host` header and attaches `x-tenant-slug` for Server Components.
   - FastAPI middleware and dependencies strictly resolve the tenant by slug from `Host` and verify membership.
 

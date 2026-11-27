@@ -1,12 +1,12 @@
 import re
 import uuid
 from contextvars import ContextVar
-from typing import Optional
+
 from app.core.config import settings
 
 # Thread-safe context variables for current request's tenant
-current_tenant_slug: ContextVar[Optional[str]] = ContextVar("current_tenant_slug", default=None)
-current_tenant_id: ContextVar[Optional[uuid.UUID]] = ContextVar("current_tenant_id", default=None)
+current_tenant_slug: ContextVar[str | None] = ContextVar("current_tenant_slug", default=None)
+current_tenant_id: ContextVar[uuid.UUID | None] = ContextVar("current_tenant_id", default=None)
 
 # Subdomain validation regex: alphanumeric with optional hyphens (RFC 1123)
 SUBDOMAIN_REGEX = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", re.IGNORECASE)
@@ -15,6 +15,7 @@ SUBDOMAIN_REGEX = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", re.IGNOREC
 RESERVED_SUBDOMAINS = {
     "www",
     "api",
+    "apis",
     "admin",
     "app",
     "mail",
@@ -25,7 +26,7 @@ RESERVED_SUBDOMAINS = {
 }
 
 
-def extract_subdomain_from_host(host: Optional[str], root_domain: str = settings.ROOT_DOMAIN) -> Optional[str]:
+def extract_subdomain_from_host(host: str | None, root_domain: str = settings.ROOT_DOMAIN) -> str | None:
     """
     Extract and validate tenant slug strictly from the Host header.
     Examples:

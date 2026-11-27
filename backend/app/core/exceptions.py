@@ -1,5 +1,5 @@
-from typing import Optional
-from fastapi import HTTPException, status
+
+from fastapi import HTTPException
 
 
 class HarnessForgeException(Exception):
@@ -26,5 +26,5 @@ class InvalidSubdomainError(HarnessForgeException):
 
 
 class TenantHTTPException(HTTPException):
-    def __init__(self, status_code: int, detail: str, headers: Optional[dict] = None):
+    def __init__(self, status_code: int, detail: str, headers: dict | None = None):
         super().__init__(status_code=status_code, detail=detail, headers=headers)

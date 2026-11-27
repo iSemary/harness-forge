@@ -22,7 +22,7 @@ An open-source platform for designing, building, running, and deploying AI agent
 - **Subdomain Routing**:
   - `http://harness-forge.test/`: Public landing page and tenant onboarding portal.
   - `http://[tenant].harness-forge.test/`: Tenant-scoped workspace dashboard (e.g. `demo.harness-forge.test`).
-  - `http://[tenant].harness-forge.test/api/`: FastAPI backend with strict `Host` header tenant resolution.
+  - `http://[tenant].harness-forge.test/apis/`: FastAPI backend with strict `Host` header tenant resolution.
 - **Reverse Proxy**: Nginx orchestrates frontend and API routing seamlessly, avoiding cross-origin / CORS friction.
 
 ---
@@ -87,10 +87,12 @@ docker compose exec backend python scripts/seed.py
 - **Via Host Nginx (Port 80)**:
   - Public Landing / Onboarding: [http://harness-forge.test](http://harness-forge.test)
   - Demo Tenant Dashboard: [http://demo.harness-forge.test](http://demo.harness-forge.test)
-  - Health API: [http://demo.harness-forge.test/api/v1/health](http://demo.harness-forge.test/api/v1/health)
+  - Health API: [http://demo.harness-forge.test/apis/v1/health](http://demo.harness-forge.test/apis/v1/health)
+  - Interactive Docs: [http://demo.harness-forge.test/docs](http://demo.harness-forge.test/docs)
 - **Direct Container Access (Port 8085)**:
   - Demo Tenant Dashboard: [http://demo.harness-forge.test:8085](http://demo.harness-forge.test:8085)
-  - Health API: [http://demo.harness-forge.test:8085/api/v1/health](http://demo.harness-forge.test:8085/api/v1/health)
+  - Health API: [http://demo.harness-forge.test:8085/apis/v1/health](http://demo.harness-forge.test:8085/apis/v1/health)
+  - Interactive Docs: [http://demo.harness-forge.test:8085/docs](http://demo.harness-forge.test:8085/docs)
 
 ---
 
@@ -111,4 +113,5 @@ docker compose exec backend python scripts/seed.py
 
 - [Documentation Overview](docs/README.md)
 - [Multi-Tenancy Architecture](docs/architecture/multi-tenant/README.md)
+- [Role-Based Access Control (RBAC)](docs/architecture/rbac/README.md)
 - [Local Development Guide](docs/guides/local-development/README.md)

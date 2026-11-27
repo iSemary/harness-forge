@@ -1,8 +1,8 @@
 import uuid
+from collections.abc import AsyncGenerator
 from datetime import datetime
-from typing import AsyncGenerator
-from sqlalchemy import MetaData, DateTime, func, ForeignKey
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+
+from sqlalchemy import DateTime, ForeignKey, MetaData, func
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 

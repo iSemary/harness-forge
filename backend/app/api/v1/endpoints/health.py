@@ -1,21 +1,24 @@
-from typing import Dict, Any, Optional
+from typing import Any
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import get_optional_tenant
 from app.core.config import settings
 from app.core.database import get_db
-from app.api.deps import get_optional_tenant
 from app.modules.tenants.models import Tenant
+from app.security.rbac import public_endpoint
 
 router = APIRouter()
 
 
-@router.get("", response_model=Dict[str, Any])
+@router.get("", response_model=dict[str, Any])
+@public_endpoint
 async def health_check(
-    tenant: Optional[Tenant] = Depends(get_optional_tenant),
+    tenant: Tenant | None = Depends(get_optional_tenant),
     db: AsyncSession = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Health check endpoint displaying system and tenant status."""
     db_status = "ok"
     try:

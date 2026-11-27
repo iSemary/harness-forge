@@ -50,7 +50,7 @@ services:
     environment:
       - NODE_ENV=development
       - NEXT_PUBLIC_ROOT_DOMAIN=harness-forge.test
-      - NEXT_PUBLIC_API_URL=http://demo.harness-forge.test/api
+      - NEXT_PUBLIC_API_URL=http://demo.harness-forge.test/apis
     volumes:
       - ./frontend:/workspace/frontend
       - /workspace/frontend/node_modules

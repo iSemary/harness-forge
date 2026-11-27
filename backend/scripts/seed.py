@@ -1,13 +1,11 @@
 import asyncio
-import uuid
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-import app.models  # Ensure core SQLAlchemy models are registered
-from app.core.database import Base, engine, AsyncSessionLocal
+from sqlalchemy import select
+
+from app.core.database import AsyncSessionLocal, Base, engine
 from app.core.security import hash_password
+from app.modules.memberships.models import Membership, User
 from app.modules.tenants.models import Tenant
-from app.modules.memberships.models import User, Membership
 
 
 async def seed() -> None:
@@ -43,7 +41,7 @@ async def seed() -> None:
                 full_name="System Admin",
                 hashed_password=hash_password("Password123!"),
                 is_active=True,
-                is_superuser=True,
+                is_super_admin=True,
             )
             session.add(admin_user)
             await session.flush()
@@ -60,10 +58,10 @@ async def seed() -> None:
                 m = Membership(
                     user_id=admin_user.id,
                     tenant_id=t.id,
-                    role="owner",
+                    role="admin",
                 )
                 session.add(m)
-                print(f"✓ Added admin to tenant '{t.slug}' as owner")
+                print(f"✓ Added admin to tenant '{t.slug}' as admin")
 
         await session.commit()
         print("✅ Core seeding completed successfully.")

@@ -1,7 +1,7 @@
 """
 Provider abstractions for AI models and external services.
 """
-from typing import Dict, Any, Protocol
+from typing import Any, Protocol
 
 
 class ModelProvider(Protocol):

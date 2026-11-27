@@ -1,7 +1,10 @@
 import uuid
 from datetime import datetime
-from typing import Optional, List
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+from app.security.permissions import RoleEnum
 
 
 class UserBase(BaseModel):
@@ -18,12 +21,24 @@ class UserLogin(BaseModel):
     password: str
 
 
+class MembershipBase(BaseModel):
+    role: RoleEnum = RoleEnum.REVIEWER
+    permissions_override: dict[str, Any] | None = None
+
+
+class MembershipCreate(MembershipBase):
+    user_id: uuid.UUID
+    tenant_id: uuid.UUID
+
+
 class MembershipResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    user_id: uuid.UUID
     tenant_id: uuid.UUID
     role: str
+    permissions_override: dict[str, Any] | None = None
     created_at: datetime
 
 
@@ -32,8 +47,8 @@ class UserResponse(UserBase):
 
     id: uuid.UUID
     is_active: bool
-    is_superuser: bool
-    memberships: List[MembershipResponse] = []
+    is_super_admin: bool
+    memberships: list[MembershipResponse] = []
     created_at: datetime
 
 

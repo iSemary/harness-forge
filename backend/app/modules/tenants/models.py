@@ -1,9 +1,13 @@
 import uuid
-from typing import List, Optional
-from sqlalchemy import Boolean, String, JSON
+from typing import TYPE_CHECKING
+
+from sqlalchemy import JSON, Boolean, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.modules.memberships.models import Membership
 
 
 class Tenant(Base, TimestampMixin):
@@ -40,7 +44,7 @@ class Tenant(Base, TimestampMixin):
     )
 
     # Relationships
-    memberships: Mapped[List["Membership"]] = relationship(
+    memberships: Mapped[list["Membership"]] = relationship(
         "Membership",
         back_populates="tenant",
         cascade="all, delete-orphan",
