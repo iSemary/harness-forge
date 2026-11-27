@@ -8,7 +8,7 @@ export interface UserData {
   email: string;
   full_name: string;
   is_active: boolean;
-  is_superuser: boolean;
+  is_super_admin: boolean;
 }
 
 export function useAuth() {

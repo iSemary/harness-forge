@@ -1,57 +1,222 @@
 "use client";
 
+import React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { LayoutDashboard } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
+import {
+  LayoutDashboard,
+  FolderGit2,
+  Bot,
+  Hammer,
+  PlaySquare,
+  Building2,
+  Settings,
+  Search,
+  ChevronRight,
+  Boxes,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
 
-const NAV_ITEMS = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+interface NavItem {
+  label: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: string;
+  hasSubmenu?: boolean;
+}
+
+interface NavGroup {
+  group: string;
+  items: NavItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    group: "Platform",
+    items: [
+      {
+        label: "Dashboard",
+        href: "/dashboard",
+        icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
+    group: "Workspace",
+    items: [
+      {
+        label: "Projects",
+        href: "/dashboard?view=projects",
+        icon: FolderGit2,
+        hasSubmenu: true,
+      },
+      {
+        label: "Agents",
+        href: "/dashboard?view=agents",
+        icon: Bot,
+        hasSubmenu: true,
+      },
+      {
+        label: "Agent Builder",
+        href: "/dashboard?view=agent-builder",
+        icon: Hammer,
+        badge: "New",
+      },
+      {
+        label: "Executions",
+        href: "/dashboard?view=executions",
+        icon: PlaySquare,
+      },
+    ],
+  },
+  {
+    group: "Administration",
+    items: [
+      {
+        label: "Tenants",
+        href: "/dashboard?view=tenants",
+        icon: Building2,
+      },
+      {
+        label: "Settings",
+        href: "/dashboard?view=settings",
+        icon: Settings,
+      },
+    ],
+  },
 ];
 
-export function Sidebar({ tenantSlug }: { tenantSlug?: string }) {
+interface SidebarProps {
+  tenantSlug?: string;
+  isCollapsed: boolean;
+  isMobileOpen: boolean;
+  onCloseMobile: () => void;
+}
+
+export function Sidebar({
+  tenantSlug,
+  isCollapsed,
+  isMobileOpen,
+}: SidebarProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const currentView = searchParams.get("view");
 
   return (
-    <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col border-r border-slate-800 select-none">
-      <div className="h-16 flex items-center px-6 border-b border-slate-800 gap-3">
-        <div className="h-8 w-8 rounded-lg bg-indigo-500 flex items-center justify-center text-white font-bold">
-          HF
+    <aside
+      className={cn(
+        "fixed inset-y-0 left-0 z-50 flex flex-col bg-card border-r border-border transition-all duration-200 lg:static",
+        isCollapsed ? "w-[68px]" : "w-[252px]",
+        isMobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+      )}
+    >
+      {/* Brand Header */}
+      <div className="h-14 flex items-center px-4 border-b border-border/80 gap-2.5">
+        <div className="h-8 w-8 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 flex items-center justify-center font-bold text-sm shrink-0 shadow-2xs">
+          <Boxes className="h-4 w-4" />
         </div>
-        <div>
-          <div className="text-sm font-semibold text-white tracking-wide">HarnessForge</div>
-          {tenantSlug && (
-            <div className="text-xs text-indigo-400 font-mono">@{tenantSlug}</div>
-          )}
-        </div>
+        {!isCollapsed && (
+          <div className="min-w-0 flex-1 flex items-center justify-between">
+            <div className="truncate">
+              <span className="text-sm font-semibold text-foreground tracking-tight block">
+                HarnessForge
+              </span>
+            </div>
+            {tenantSlug && (
+              <Badge variant="outline" className="text-[10px] font-mono px-1.5 py-0">
+                @{tenantSlug}
+              </Badge>
+            )}
+          </div>
+        )}
       </div>
 
-      <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const isActive = pathname === item.href || pathname?.startsWith(item.href + "/");
+      {/* Quick Command Trigger */}
+      {!isCollapsed && (
+        <div className="px-3 pt-3 pb-1">
+          <button
+            type="button"
+            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-border bg-zinc-50/60 dark:bg-zinc-900/60 text-xs text-muted-foreground hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors shadow-2xs"
+          >
+            <div className="flex items-center gap-2">
+              <Search className="h-3.5 w-3.5" />
+              <span>Search...</span>
+            </div>
+            <kbd className="inline-flex items-center px-1.5 py-0.5 rounded border border-border bg-white dark:bg-zinc-800 text-[10px] font-mono text-muted-foreground shadow-2xs">
+              ⌘K
+            </kbd>
+          </button>
+        </div>
+      )}
 
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
-                isActive
-                  ? "bg-indigo-600 text-white shadow-sm"
-                  : "text-slate-400 hover:text-white hover:bg-slate-800"
-              )}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
+      {/* Navigation Groups */}
+      <nav className="flex-1 px-3 py-3 space-y-5 overflow-y-auto overflow-x-hidden">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.group} className="space-y-1">
+            {!isCollapsed && (
+              <div className="px-2 pb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">
+                {group.group}
+              </div>
+            )}
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const isBaseDashboard = item.href === "/dashboard" && pathname === "/dashboard" && !currentView;
+              const isViewMatch = currentView && item.href.includes(`view=${currentView}`);
+              const isActive = isBaseDashboard || isViewMatch;
+
+              return (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  title={isCollapsed ? item.label : undefined}
+                  className={cn(
+                    "flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all group",
+                    isActive
+                      ? "bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50 font-semibold shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
+                  )}
+                >
+                  <Icon
+                    className={cn(
+                      "h-4 w-4 shrink-0 transition-colors",
+                      isActive
+                        ? "text-zinc-950 dark:text-zinc-50"
+                        : "text-muted-foreground group-hover:text-foreground"
+                    )}
+                  />
+                  {!isCollapsed && (
+                    <div className="flex-1 flex items-center justify-between min-w-0">
+                      <span className="truncate">{item.label}</span>
+                      <div className="flex items-center gap-1.5">
+                        {item.badge && (
+                          <Badge variant="new" className="text-[9px] uppercase tracking-wider">
+                            {item.badge}
+                          </Badge>
+                        )}
+                        {item.hasSubmenu && (
+                          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60" />
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
-      <div className="p-4 border-t border-slate-800 text-xs text-slate-500">
-        Multi-Tenant Isolated Env
-      </div>
+      {/* Footer Info */}
+      {!isCollapsed && (
+        <div className="p-3 border-t border-border/80 text-[11px] text-muted-foreground flex items-center justify-between">
+          <span className="flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span>Workspace Online</span>
+          </span>
+          <span className="font-mono text-[10px] text-zinc-400">v0.1.0</span>
+        </div>
+      )}
     </aside>
   );
 }

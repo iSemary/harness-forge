@@ -2,14 +2,157 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+@layer base {
+  :root {
+    /* Light Theme */
+    --background: 223 100% 99%;        /* #F8FAFF */
+    --foreground: 220 49% 8%;          /* #0B1220 */
+    --card: 0 0% 100%;                 /* #FFFFFF */
+    --card-foreground: 220 49% 8%;
+    --surface-elevated: 221 57% 96%;   /* #F0F4FC */
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 49% 8%;
+    --primary: 221 83% 53%;            /* #2563EB */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 221 40% 94%;          /* #E8EEFB */
+    --secondary-foreground: 220 49% 8%;
+    --muted: 221 35% 93%;
+    --muted-foreground: 223 18% 43%;   /* #5B6783 */
+    --accent: 192 91% 36%;             /* #0891B2 */
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 221 57% 91%;             /* #DCE4F5 */
+    --input: 221 57% 91%;
+    --ring: 221 83% 53%;
+    --radius: 0.75rem;
+
+    --gradient-start: #2563EB;
+    --gradient-end: #0891B2;
+  }
+
+  .dark {
+    /* Dark Theme (Default) */
+    --background: 223 60% 5%;          /* #070B14 */
+    --foreground: 223 100% 97%;        /* #F1F5FF */
+    --card: 222 47% 10%;               /* #0D1424 */
+    --card-foreground: 223 100% 97%;
+    --surface-elevated: 222 45% 13%;   /* #121B30 */
+    --popover: 222 47% 10%;
+    --popover-foreground: 223 100% 97%;
+    --primary: 217 91% 60%;            /* #3B82F6 */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 222 30% 16%;
+    --secondary-foreground: 223 100% 97%;
+    --muted: 221 35% 15%;
+    --muted-foreground: 223 23% 63%;   /* #8B98B8 */
+    --accent: 189 94% 53%;             /* #22D3EE */
+    --accent-foreground: 223 60% 5%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 221 39% 18%;             /* #1C2740 */
+    --input: 221 39% 18%;
+    --ring: 213 94% 68%;              /* #60A5FA */
+
+    --gradient-start: #3B82F6;
+    --gradient-end: #22D3EE;
+  }
+}
+
+@layer utilities {
+  .bg-dot-grid {
+    background-image: radial-gradient(hsl(var(--primary) / 0.18) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  .bg-noise {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.035'/%3E%3C/svg%3E");
+  }
+
+  .perspective-1000 {
+    perspective: 1000px;
+  }
+
+  .transform-3d {
+    transform-style: preserve-3d;
+  }
+
+  .animate-drift-1 {
+    animation: drift-1 22s ease-in-out infinite;
+  }
+
+  .animate-drift-2 {
+    animation: drift-2 28s ease-in-out infinite;
+  }
+
+  .animate-drift-3 {
+    animation: drift-3 34s ease-in-out infinite;
+  }
+
+  .animate-gradient-shift {
+    background-size: 200% auto;
+    animation: gradient-shift 6s ease infinite;
+  }
+
+  .animate-shimmer {
+    background-size: 200% 100%;
+    animation: shimmer 3s infinite linear;
+  }
+}
+
+@keyframes drift-1 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(70px, 35px) scale(1.15); }
+}
+
+@keyframes drift-2 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-50px, -40px) scale(0.9); }
+}
+
+@keyframes drift-3 {
+  0%, 100% { transform: translate(0, 0) scale(1.05); }
+  50% { transform: translate(40px, -50px) scale(0.95); }
+}
+
+@keyframes gradient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  animation: marquee 35s linear infinite;
+}
+
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
   -webkit-font-smoothing: antialiased;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

@@ -4,6 +4,7 @@ const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "harness-forge.test";
 const RESERVED_SUBDOMAINS = new Set([
   "www",
   "api",
+  "apis",
   "admin",
   "app",
   "mail",
@@ -66,6 +67,6 @@ export const config = {
      * - public folder files
      * - api routes (handled directly or proxied)
      */
-    "/((?!_next/static|_next/image|favicon.ico|api/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/|apis/|docs|redoc|openapi.json|health|ready|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

@@ -1,6 +1,6 @@
 /**
  * Unified client for making API requests to the FastAPI backend.
- * Uses relative `/api/` path when running behind the Nginx reverse proxy.
+ * Uses relative `/apis/` path when running behind the Nginx reverse proxy.
  */
 
 export interface FetchOptions extends RequestInit {
@@ -10,7 +10,7 @@ export interface FetchOptions extends RequestInit {
 export async function apiClient<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
   const { params, headers, ...rest } = options;
 
-  let url = endpoint.startsWith("/") ? endpoint : `/api/v1/${endpoint}`;
+  let url = endpoint.startsWith("/") ? endpoint : `/apis/v1/${endpoint}`;
 
   if (params) {
     const searchParams = new URLSearchParams();
