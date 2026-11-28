@@ -1,7 +1,6 @@
 import {
   Sparkles,
   Database,
-  Activity,
   Bot,
   Cpu,
   Boxes,
@@ -25,31 +24,12 @@ export interface NavLink {
 }
 
 export const NAV_LINKS: NavLink[] = [
-  { label: "Features", href: "#features" },
-  { label: "How it works", href: "#how-it-works" },
-  { label: "Audience", href: "#audience" },
-  { label: "Principles", href: "#principles" },
+  { label: "Features", href: "/#features" },
+  { label: "How it works", href: "/#how-it-works" },
+  { label: "Audience", href: "/#audience" },
+  { label: "Principles", href: "/#principles" },
 ];
 
-export interface HeroBadge {
-  icon: LucideIcon;
-  label: string;
-}
-
-export const HERO_BADGES: HeroBadge[] = [
-  {
-    icon: Sparkles,
-    label: "Visual Studio & Natural Language Config",
-  },
-  {
-    icon: Database,
-    label: "Hybrid Memory & Vector RAG Harnesses",
-  },
-  {
-    icon: Activity,
-    label: "Real-Time Telemetry & Sub-Second Runtime",
-  },
-];
 
 export interface HowItWorksStep {
   step: string;
@@ -283,12 +263,12 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
     ],
   },
   {
-    title: "Solutions",
+    title: "Platform",
     links: [
-      { label: "For Developers", href: "#audience" },
-      { label: "For Product Teams", href: "#audience" },
-      { label: "For Enterprises", href: "#audience" },
-      { label: "Multi-Tenant Architecture", href: "http://demo.harness-forge.test" },
+      { label: "Sign In", href: "/login" },
+      { label: "Create Workspace", href: "/register" },
+      { label: "Forgot Password", href: "/forgot-password" },
+      { label: "Multi-Tenant Sandbox", href: "http://demo.harness-forge.test" },
     ],
   },
   {
