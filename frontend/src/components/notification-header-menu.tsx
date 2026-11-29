@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { DateTimeCell } from "@/components/date-time-cell";
+import { useI18n } from "@/context/i18n-context";
 import {
   listNotifications,
   markAllNotificationsRead,
@@ -20,6 +21,7 @@ import {
 } from "@/lib/resources";
 
 export function NotificationHeaderMenu() {
+  const { t } = useI18n();
   const [items, setItems] = React.useState<NotificationRow[]>([]);
   const unreadCount = items.filter((n) => !n.read_at).length;
 
@@ -57,7 +59,7 @@ export function NotificationHeaderMenu() {
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Notifications"
+            aria-label={t("nav.notifications", "Notifications")}
             className="relative"
           />
         }
@@ -71,7 +73,7 @@ export function NotificationHeaderMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
         <div className="flex items-center justify-between px-2 py-1.5">
-          <DropdownMenuLabel className="p-0">Notifications</DropdownMenuLabel>
+          <DropdownMenuLabel className="p-0">{t("nav.notifications", "Notifications")}</DropdownMenuLabel>
           {unreadCount > 0 && (
             <button
               type="button"
@@ -79,14 +81,14 @@ export function NotificationHeaderMenu() {
               className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
             >
               <CheckCheck className="size-3" />
-              Mark all read
+              {t("nav.mark_all_read", "Mark all read")}
             </button>
           )}
         </div>
         <DropdownMenuSeparator />
         {items.length === 0 ? (
           <div className="py-6 text-center text-xs text-muted-foreground">
-            You are all caught up.
+            {t("nav.no_notifications", "You are all caught up.")}
           </div>
         ) : (
           <div className="max-h-72 overflow-y-auto">

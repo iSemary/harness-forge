@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { cookies } from "next/headers";
 import { Toaster } from "sonner";
+import { I18nProvider } from "@/context/i18n-context";
 import { ThemeProvider } from "@/components/shared/theme-provider";
+import { cn } from "@/lib/utils";
 import "./globals.css";
 
 const inter = Inter({
@@ -28,13 +31,23 @@ export const metadata: Metadata = {
   manifest: "/site.webmanifest",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const cookieStore = await cookies();
+  const locale = cookieStore.get("hf_locale")?.value || "en";
+  const isRTL = locale === "ar";
+  const dir = isRTL ? "rtl" : "ltr";
+
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html
+      lang={locale}
+      dir={dir}
+      className={cn(inter.variable, isRTL && "rtl")}
+      suppressHydrationWarning
+    >
       <body
         className="min-h-screen bg-background text-foreground antialiased font-sans"
         suppressHydrationWarning
@@ -45,8 +58,10 @@ export default function RootLayout({
           enableSystem={false}
           disableTransitionOnChange
         >
-          {children}
-          <Toaster richColors position="top-right" />
+          <I18nProvider>
+            {children}
+            <Toaster richColors position="top-right" />
+          </I18nProvider>
         </ThemeProvider>
       </body>
     </html>
