@@ -76,6 +76,7 @@ export interface TenantRow {
   name: string;
   slug: string;
   plan: string;
+  database?: string;
   is_active: boolean;
   settings?: Record<string, unknown>;
   created_at: string;
@@ -85,13 +86,40 @@ export interface TenantRow {
 
 export interface ActivityLogRow {
   id: string;
+  uuid?: string;
+  tenant_id?: string | null;
+  actor_id?: string | null;
+  actor_name?: string | null;
   actor_email: string;
+  user?: {
+    id?: string | null;
+    name: string;
+    email: string;
+  } | null;
   auditable_type: string;
+  type?: string;
   auditable_id: string;
+  type_id?: string;
   event: string;
   old_values?: Record<string, unknown> | null;
   new_values?: Record<string, unknown> | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  url?: string | null;
   created_at: string;
+}
+
+export interface ActivityLogStats {
+  total: number;
+  today: number;
+  created: number;
+  updated: number;
+  deleted: number;
+}
+
+export interface ActivityLogFacetOption {
+  value: string;
+  label: string;
 }
 
 export interface NotificationRow {
@@ -128,7 +156,13 @@ function buildListParams(params?: TableParams): Record<string, unknown> {
   const cleaned: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null && v !== "" && v !== "all") {
-      cleaned[k] = v;
+      if (Array.isArray(v)) {
+        if (v.length > 0) {
+          cleaned[k] = v.filter(Boolean).join(",");
+        }
+      } else {
+        cleaned[k] = v;
+      }
     }
   }
   return cleaned;
@@ -138,7 +172,12 @@ async function listResource<T>(path: string, params?: TableParams): Promise<Pagi
   const res = (await api.get<T[]>(path, {
     params: buildListParams(params),
   })) as ApiAxiosResponse<T[]>;
-  const rows = Array.isArray(res.data) ? res.data : [];
+  const rawRows = Array.isArray(res.data) ? res.data : [];
+  const rows = rawRows.map((r: any) => ({
+    ...r,
+    uuid: (r && typeof r === "object" ? r.uuid || r.id : "") as string,
+    id: (r && typeof r === "object" ? r.id || r.uuid : "") as string,
+  })) as T[];
   const meta = (res.apiMeta as unknown as PaginationMeta | undefined) ?? {
     current_page: 1,
     last_page: 1,
@@ -151,13 +190,32 @@ async function listResource<T>(path: string, params?: TableParams): Promise<Pagi
 function makeCrudResource<T extends { uuid: string }>(basePath: string) {
   return {
     list: (params?: TableParams) => listResource<T>(basePath, params),
+    get: async (id: string): Promise<T> => {
+      const res = await api.get<T>(`${basePath}/${id}`);
+      const row = ((res.data as any)?.data ?? res.data) as any;
+      if (row && typeof row === "object") {
+        row.uuid = row.uuid || row.id;
+        row.id = row.id || row.uuid;
+      }
+      return row as T;
+    },
     create: async (payload: Record<string, unknown>) => {
       const res = await api.post<T>(basePath, payload);
-      return res.data;
+      const row = res.data as any;
+      if (row && typeof row === "object") {
+        row.uuid = row.uuid || row.id;
+        row.id = row.id || row.uuid;
+      }
+      return row as T;
     },
     update: async (id: string, payload: Record<string, unknown>) => {
       const res = await api.put<T>(`${basePath}/${id}`, payload);
-      return res.data;
+      const row = res.data as any;
+      if (row && typeof row === "object") {
+        row.uuid = row.uuid || row.id;
+        row.id = row.id || row.uuid;
+      }
+      return row as T;
     },
     remove: async (id: string) => {
       await api.delete(`${basePath}/${id}`);
@@ -215,13 +273,52 @@ export async function updateTenantSettings(
 }
 
 export async function listActivityLogs(
-  auditableType: string,
-  auditableId: string
+  auditableType?: string,
+  auditableId?: string,
+  page = 1,
+  perPage = 10
 ): Promise<ActivityLogRow[]> {
   const res = await api.get<ActivityLogRow[]>("/activity-logs", {
-    params: { auditable_type: auditableType, auditable_id: auditableId },
+    params: {
+      auditable_type: auditableType,
+      auditable_id: auditableId,
+      page,
+      per_page: perPage,
+    },
   });
   return Array.isArray(res.data) ? res.data : [];
+}
+
+export async function listActivityLogsTable(
+  params?: TableParams
+): Promise<PaginatedResponse<ActivityLogRow>> {
+  return listResource<ActivityLogRow>("/activity-logs", params);
+}
+
+export async function getActivityLogStats(params?: TableParams): Promise<ActivityLogStats> {
+  const res = await api.get<ActivityLogStats>("/activity-logs/statistics", {
+    params: buildListParams(params),
+  });
+  return res.data;
+}
+
+export async function getActivityLogEventTypes(): Promise<ActivityLogFacetOption[]> {
+  const res = await api.get<ActivityLogFacetOption[]>("/activity-logs/event-types");
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+export async function getActivityLogAuditableTypes(): Promise<ActivityLogFacetOption[]> {
+  const res = await api.get<ActivityLogFacetOption[]>("/activity-logs/auditable-types");
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+export async function exportActivityLogs(params?: TableParams): Promise<Blob> {
+  const res = await api.get<Blob>("/activity-logs/export", {
+    params: buildListParams(params),
+    responseType: "blob",
+    dedupe: false,
+  });
+  return res.data;
 }
 
 export async function listNotifications(): Promise<NotificationRow[]> {
@@ -236,3 +333,178 @@ export async function markNotificationRead(id: string): Promise<void> {
 export async function markAllNotificationsRead(): Promise<void> {
   await api.post("/notifications/read-all");
 }
+
+export interface AIModelRow {
+  id: string;
+  uuid: string;
+  model_id: string;
+  name: string;
+  provider: string;
+  context_window: number;
+  tier: string;
+  capabilities: string[];
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  deleted_at?: string | null;
+}
+
+export interface LandlordOverviewData {
+  stats: {
+    tenants_count: number;
+    active_tenants_count: number;
+    users_count: number;
+    projects_count: number;
+    agents_count: number;
+    active_agents_count: number;
+    models_count: number;
+    active_models_count: number;
+    executions_count: number;
+    tokens_total: number;
+    success_rate: number;
+    avg_duration_ms: number;
+  };
+  tenants_by_plan: Record<string, number>;
+  top_models: Array<{ model: string; count: number }>;
+  chart: Array<{ date: string; executions: number; tokens: number; failed: number }>;
+  recent_tenants: TenantRow[];
+  recent_activity: Array<{
+    id: string;
+    actor_email: string;
+    auditable_type: string;
+    auditable_id: string;
+    event: string;
+    created_at: string;
+  }>;
+}
+
+export interface LandlordUserRow {
+  id: string;
+  uuid: string;
+  email: string;
+  full_name: string;
+  is_active: boolean;
+  is_super_admin: boolean;
+  memberships: Array<{
+    tenant_id: string;
+    tenant_name: string;
+    tenant_slug: string;
+    role: string;
+  }>;
+  created_at: string;
+  updated_at: string;
+}
+
+export const landlordModelsApi = makeCrudResource<AIModelRow>("/landlord/models");
+
+export async function listAIModels(params?: {
+  page?: number;
+  per_page?: number;
+  search?: string;
+  provider?: string;
+  tier?: string;
+}): Promise<PaginatedResponse<AIModelRow>> {
+  const res = (await api.get<AIModelRow[]>("/models", {
+    params: buildListParams(params as TableParams),
+  })) as ApiAxiosResponse<AIModelRow[]>;
+  const rows = Array.isArray(res.data) ? res.data : [];
+  const meta = (res.apiMeta as unknown as PaginationMeta | undefined) ?? {
+    current_page: params?.page ?? 1,
+    last_page: 1,
+    per_page: params?.per_page ?? 10,
+    total: rows.length,
+  };
+  return { data: rows, meta };
+}
+
+export async function getAIModel(identifier: string): Promise<AIModelRow | null> {
+  if (!identifier) return null;
+  try {
+    const res = await api.get<AIModelRow>(`/models/${encodeURIComponent(identifier)}`);
+    return res.data;
+  } catch {
+    return null;
+  }
+}
+
+export async function getLandlordOverview(): Promise<LandlordOverviewData> {
+  const res = await api.get<LandlordOverviewData>("/landlord/overview");
+  return res.data;
+}
+
+export async function listLandlordUsers(
+  params?: TableParams
+): Promise<PaginatedResponse<LandlordUserRow>> {
+  return listResource<LandlordUserRow>("/landlord/users", params);
+}
+
+export async function listLandlordActivityLogs(
+  params?: TableParams
+): Promise<PaginatedResponse<ActivityLogRow>> {
+  return listResource<ActivityLogRow>("/landlord/activity-logs", params);
+}
+
+export async function getLandlordActivityLogStats(
+  params?: TableParams
+): Promise<ActivityLogStats> {
+  const res = await api.get<ActivityLogStats>("/landlord/activity-logs/statistics", {
+    params: buildListParams(params),
+  });
+  return res.data;
+}
+
+export async function getLandlordActivityLogEventTypes(): Promise<ActivityLogFacetOption[]> {
+  const res = await api.get<ActivityLogFacetOption[]>("/landlord/activity-logs/event-types");
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+export async function getLandlordActivityLogAuditableTypes(): Promise<ActivityLogFacetOption[]> {
+  const res = await api.get<ActivityLogFacetOption[]>("/landlord/activity-logs/auditable-types");
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+export async function exportLandlordActivityLogs(params?: TableParams): Promise<Blob> {
+  const res = await api.get<Blob>("/landlord/activity-logs/export", {
+    params: buildListParams(params),
+    responseType: "blob",
+    dedupe: false,
+  });
+  return res.data;
+}
+
+export interface LanguageRow {
+  id: string;
+  uuid: string;
+  code: string;
+  name: string;
+  native_name: string;
+  is_rtl: boolean;
+  is_default: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TranslationRow {
+  id: string;
+  uuid: string;
+  group: string;
+  key: string;
+  language_code: string;
+  value: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export const landlordLanguagesApi = makeCrudResource<LanguageRow>("/landlord/languages");
+export const listLandlordLanguages = landlordLanguagesApi.list;
+export const createLandlordLanguage = landlordLanguagesApi.create;
+export const updateLandlordLanguage = landlordLanguagesApi.update;
+export const deleteLandlordLanguage = landlordLanguagesApi.remove;
+
+export const landlordTranslationsApi = makeCrudResource<TranslationRow>("/landlord/translations");
+export const listLandlordTranslations = landlordTranslationsApi.list;
+export const createLandlordTranslation = landlordTranslationsApi.create;
+export const updateLandlordTranslation = landlordTranslationsApi.update;
+export const deleteLandlordTranslation = landlordTranslationsApi.remove;
+

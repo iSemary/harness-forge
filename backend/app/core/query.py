@@ -80,7 +80,7 @@ def parse_table_list_params(request: Request) -> TableListParams:
     date_from = _parse_date(qp.get("date_from"), end_of_day=False)
     date_to = _parse_date(qp.get("date_to"), end_of_day=True)
 
-    # Extract arbitrary filter keys (supporting both filters[key]=val and root key=val; root wins)
+    # Extract arbitrary filter keys (supporting both filters[key]=val, key[]=val, and root key=val; root wins)
     reserved = {
         "page",
         "per_page",
@@ -93,15 +93,19 @@ def parse_table_list_params(request: Request) -> TableListParams:
         "date_from",
         "date_to",
     }
-    filters: dict[str, str] = {}
-    for k, v in qp.items():
-        if k.startswith("filters[") and k.endswith("]"):
-            inner = k[8:-1]
-            if inner and v:
-                filters[inner] = v
-    for k, v in qp.items():
-        if k not in reserved and not k.startswith("filters[") and v:
-            filters[k] = v
+    multi_map: dict[str, list[str]] = {}
+    for k, v in qp.multi_items():
+        if not v or not v.strip():
+            continue
+        clean_k = k.strip()
+        if clean_k.startswith("filters[") and clean_k.endswith("]"):
+            clean_k = clean_k[8:-1]
+        elif clean_k.endswith("[]"):
+            clean_k = clean_k[:-2]
+        if clean_k and clean_k not in reserved:
+            multi_map.setdefault(clean_k, []).append(v.strip())
+
+    filters: dict[str, str] = {k: ",".join(vals) for k, vals in multi_map.items()}
 
     return TableListParams(
         page=page,

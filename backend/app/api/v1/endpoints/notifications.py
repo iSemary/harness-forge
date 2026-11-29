@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import desc, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
+from app.api.deps import get_request_db
 from app.core.response import api_success
 from app.modules.notifications.models import Notification
 from app.security.rbac import CurrentActor, get_current_actor
@@ -16,7 +16,7 @@ router = APIRouter()
 @router.get("")
 async def list_notifications(
     actor: CurrentActor = Depends(get_current_actor),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_request_db),
 ):
     stmt = select(Notification).order_by(desc(Notification.created_at)).limit(30)
     if actor.tenant_id is not None:
@@ -41,7 +41,7 @@ async def list_notifications(
 async def mark_notification_read(
     notification_id: uuid.UUID,
     actor: CurrentActor = Depends(get_current_actor),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_request_db),
 ):
     stmt = select(Notification).where(Notification.id == notification_id)
     if actor.tenant_id is not None:
@@ -57,7 +57,7 @@ async def mark_notification_read(
 @router.post("/read-all")
 async def mark_all_notifications_read(
     actor: CurrentActor = Depends(get_current_actor),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_request_db),
 ):
     stmt = update(Notification).where(Notification.read_at.is_(None))
     if actor.tenant_id is not None:

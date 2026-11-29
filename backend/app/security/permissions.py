@@ -49,6 +49,28 @@ class Permission(StrEnum):
     SETTINGS_READ = "settings:read"
     SETTINGS_MANAGE = "settings:manage"
 
+    # Media
+    MEDIA_READ = "media:read"
+    MEDIA_UPLOAD = "media:upload"
+    MEDIA_DELETE = "media:delete"
+
+    # Activity Logs
+    ACTIVITY_LOGS_READ = "activity_logs:read"
+    ACTIVITY_LOGS_EXPORT = "activity_logs:export"
+
+    # Knowledge Base (Custom RAG Engine)
+    KNOWLEDGE_BASE_READ = "knowledge_base:read"
+    KNOWLEDGE_BASE_MANAGE = "knowledge_base:manage"
+    KNOWLEDGE_BASE_QUERY = "knowledge_base:query"
+
+    # Roles & Permissions
+    ROLES_READ = "roles:read"
+    ROLES_MANAGE = "roles:manage"
+
+    # Users
+    USERS_READ = "users:read"
+    USERS_MANAGE = "users:manage"
+
 
 # All defined permissions
 ALL_PERMISSIONS: frozenset[Permission] = frozenset(Permission)
@@ -81,6 +103,18 @@ ROLE_PERMISSIONS: dict[RoleEnum, frozenset[Permission]] = {
         Permission.CREDENTIALS_MANAGE,
         Permission.SETTINGS_READ,
         Permission.SETTINGS_MANAGE,
+        Permission.MEDIA_READ,
+        Permission.MEDIA_UPLOAD,
+        Permission.MEDIA_DELETE,
+        Permission.ACTIVITY_LOGS_READ,
+        Permission.ACTIVITY_LOGS_EXPORT,
+        Permission.KNOWLEDGE_BASE_READ,
+        Permission.KNOWLEDGE_BASE_MANAGE,
+        Permission.KNOWLEDGE_BASE_QUERY,
+        Permission.ROLES_READ,
+        Permission.ROLES_MANAGE,
+        Permission.USERS_READ,
+        Permission.USERS_MANAGE,
     }),
 
     RoleEnum.DEVELOPER: frozenset({
@@ -99,6 +133,13 @@ ROLE_PERMISSIONS: dict[RoleEnum, frozenset[Permission]] = {
         Permission.CREDENTIALS_READ,
         Permission.CREDENTIALS_MANAGE,
         Permission.SETTINGS_READ,
+        Permission.MEDIA_READ,
+        Permission.MEDIA_UPLOAD,
+        Permission.KNOWLEDGE_BASE_READ,
+        Permission.KNOWLEDGE_BASE_MANAGE,
+        Permission.KNOWLEDGE_BASE_QUERY,
+        Permission.ROLES_READ,
+        Permission.USERS_READ,
     }),
 
     RoleEnum.PROJECT_MANAGER: frozenset({
@@ -116,6 +157,14 @@ ROLE_PERMISSIONS: dict[RoleEnum, frozenset[Permission]] = {
         Permission.DEPLOYMENTS_READ,
         Permission.CREDENTIALS_READ,
         Permission.SETTINGS_READ,
+        Permission.MEDIA_READ,
+        Permission.MEDIA_UPLOAD,
+        Permission.ACTIVITY_LOGS_READ,
+        Permission.KNOWLEDGE_BASE_READ,
+        Permission.KNOWLEDGE_BASE_QUERY,
+        Permission.ROLES_READ,
+        Permission.USERS_READ,
+        Permission.USERS_MANAGE,
     }),
 
     RoleEnum.REVIEWER: frozenset({
@@ -128,6 +177,10 @@ ROLE_PERMISSIONS: dict[RoleEnum, frozenset[Permission]] = {
         Permission.DEPLOYMENTS_READ,
         Permission.CREDENTIALS_READ,
         Permission.SETTINGS_READ,
+        Permission.MEDIA_READ,
+        Permission.ACTIVITY_LOGS_READ,
+        Permission.KNOWLEDGE_BASE_READ,
+        Permission.KNOWLEDGE_BASE_QUERY,
     }),
 }
 

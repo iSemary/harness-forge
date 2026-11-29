@@ -3,6 +3,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.modules.tenants.models import Tenant
 from app.modules.tenants.schemas import TenantCreate
 
@@ -22,10 +23,14 @@ class TenantService:
 
     @staticmethod
     async def create(db: AsyncSession, data: TenantCreate) -> Tenant:
+        db_name = data.database or f"{settings.TENANT_DB_PREFIX}{data.slug.lower().replace('-', '_')}"
         tenant = Tenant(
             name=data.name,
             slug=data.slug.lower(),
+            database=db_name,
             plan=data.plan or "starter",
+            is_active=data.is_active if data.is_active is not None else True,
+            settings=data.settings or {},
         )
         db.add(tenant)
         await db.flush()

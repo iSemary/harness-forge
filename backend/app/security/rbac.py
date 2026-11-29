@@ -1,22 +1,29 @@
+import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from fastapi import Depends, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.api.deps import get_current_user, get_optional_tenant
-from app.core.database import get_db
+from app.core.database import TenantDatabaseManager, get_db
 from app.modules.memberships.models import User
 from app.modules.memberships.service import MembershipService
+from app.modules.roles.models import ModelHasRole, Role
 from app.modules.tenants.models import Tenant
-from app.modules.tenants.service import TenantService
+from app.modules.tenants.tenant_models import TenantUser
 from app.security.permissions import (
     ALL_PERMISSIONS,
     Permission,
     RoleEnum,
     resolve_permissions,
 )
+from app.security.tenant_context import is_landlord_host
+
+logger = logging.getLogger(__name__)
 
 
 def public_endpoint(func: Callable) -> Callable:
@@ -34,13 +41,18 @@ class CurrentActor:
     role: RoleEnum
     tenant_id: uuid.UUID | None
     tenant_slug: str | None
-    permissions: frozenset[Permission]
+    permissions: frozenset[Permission | str]
+    full_name: str | None = None
 
     def has_permission(self, permission: Permission | str) -> bool:
         if self.is_super_admin:
             return True
-        perm = Permission(permission) if isinstance(permission, str) else permission
-        return perm in self.permissions
+        perm_val = permission.value if isinstance(permission, Permission) else str(permission)
+        for p in self.permissions:
+            p_val = p.value if isinstance(p, Permission) else str(p)
+            if p_val == perm_val or p_val == "*":
+                return True
+        return False
 
     def assert_permission(self, permission: Permission | str) -> None:
         if not self.has_permission(permission):
@@ -59,40 +71,27 @@ async def get_current_actor(
     Primary dependency resolving the authenticated actor and evaluating their role
     and permissions against the active tenant (from subdomain or X-Tenant-ID header).
     """
-    tenant: Tenant | None = None
+    host = request.headers.get("host") or request.headers.get("x-forwarded-host")
+    if is_landlord_host(host):
+        if not user.is_super_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Platform owner (super_admin) privileges are required for the landlord portal.",
+            )
+        return CurrentActor(
+            user_id=user.id,
+            email=user.email,
+            is_super_admin=True,
+            role=RoleEnum.SUPER_ADMIN,
+            tenant_id=None,
+            tenant_slug=None,
+            permissions=ALL_PERMISSIONS,
+            full_name=user.full_name,
+        )
 
-    # 1. First attempt to resolve tenant from Host subdomain
-    tenant = await get_optional_tenant(request, db)
+    tenant: Tenant | None = await get_optional_tenant(request, db)
 
-    # 2. Check X-Tenant-Slug header or hf_tenant_slug cookie (for localhost dev / direct API clients)
-    if not tenant:
-        x_tenant_slug = request.headers.get("x-tenant-slug") or request.cookies.get("hf_tenant_slug")
-        if x_tenant_slug:
-            t = await TenantService.get_by_slug(db, x_tenant_slug.strip().lower())
-            if t and t.is_active:
-                tenant = t
-
-    # 3. Check X-Tenant-ID header (for direct API / CLI clients)
-    if not tenant:
-        x_tenant_id = request.headers.get("x-tenant-id")
-        if x_tenant_id:
-            try:
-                t_uuid = uuid.UUID(x_tenant_id)
-                tenant = await TenantService.get_by_id(db, t_uuid)
-            except ValueError:
-                pass
-
-    # 4. In DEBUG mode on localhost/127.0.0.1 without subdomain, fallback to 'demo' tenant
-    if not tenant:
-        from app.core.config import settings
-        host = (request.headers.get("host") or "").split(":")[0].lower()
-        if settings.DEBUG and host in ("localhost", "127.0.0.1"):
-            t = await TenantService.get_by_slug(db, "demo")
-            if t and t.is_active:
-                tenant = t
-
-    # 3. Handle super_admin actorRuntime Engine: v0.1.0-alpha · Apache 2.0
-
+    # 2. Handle super_admin actor
     if user.is_super_admin:
         return CurrentActor(
             user_id=user.id,
@@ -102,6 +101,7 @@ async def get_current_actor(
             tenant_id=tenant.id if tenant else None,
             tenant_slug=tenant.slug if tenant else None,
             permissions=ALL_PERMISSIONS,
+            full_name=user.full_name,
         )
 
     # 4. For regular users, a tenant must be resolved for tenant-scoped operations
@@ -111,7 +111,77 @@ async def get_current_actor(
             detail="A tenant subdomain or X-Tenant-ID header is required for this request.",
         )
 
-    # 5. Verify tenant membership
+    # 5. Resolve user, roles, and permissions from tenant DB (Spatie RBAC)
+    db_name = tenant.database or f"harnessforge_{tenant.slug.replace('-', '_')}"
+    tenant_perms: set[Permission | str] = set()
+    actor_role_str: str | None = None
+    user_found_in_tenant = False
+
+    try:
+        async for tenant_session in TenantDatabaseManager.get_tenant_session(db_name):
+            stmt = (
+                select(TenantUser)
+                .options(
+                    selectinload(TenantUser.roles).selectinload(Role.permissions),
+                    selectinload(TenantUser.direct_permissions),
+                )
+                .where(TenantUser.id == user.id, TenantUser.deleted_at.is_(None))
+            )
+            tu = (await tenant_session.execute(stmt)).scalar_one_or_none()
+            if not tu:
+                stmt_email = (
+                    select(TenantUser)
+                    .options(
+                        selectinload(TenantUser.roles).selectinload(Role.permissions),
+                        selectinload(TenantUser.direct_permissions),
+                    )
+                    .where(TenantUser.email == user.email, TenantUser.deleted_at.is_(None))
+                )
+                tu = (await tenant_session.execute(stmt_email)).scalar_one_or_none()
+
+            if tu and tu.is_active:
+                user_found_in_tenant = True
+                for r in tu.roles:
+                    if r.name == "admin":
+                        actor_role_str = "admin"
+                    elif not actor_role_str:
+                        actor_role_str = r.name
+                    for p in r.permissions:
+                        try:
+                            tenant_perms.add(Permission(p.name))
+                        except ValueError:
+                            tenant_perms.add(p.name)
+                for p in tu.direct_permissions:
+                    try:
+                        tenant_perms.add(Permission(p.name))
+                    except ValueError:
+                        tenant_perms.add(p.name)
+    except Exception as exc:
+        logger.warning("Error loading tenant roles/permissions from '%s': %s", db_name, exc)
+
+    if user_found_in_tenant and (actor_role_str is not None or len(tenant_perms) > 0):
+        if actor_role_str == "admin":
+            perms = ALL_PERMISSIONS
+            actor_role = RoleEnum.ADMIN
+        else:
+            try:
+                actor_role = RoleEnum(actor_role_str or "reviewer")
+            except ValueError:
+                actor_role = RoleEnum.DEVELOPER
+            perms = frozenset(tenant_perms)
+
+        return CurrentActor(
+            user_id=user.id,
+            email=user.email,
+            is_super_admin=False,
+            role=actor_role,
+            tenant_id=tenant.id,
+            tenant_slug=tenant.slug,
+            permissions=perms,
+            full_name=user.full_name,
+        )
+
+    # 6. Fallback to landlord membership if tenant user not mirrored or has no assigned roles yet
     membership = await MembershipService.get_membership(db, user.id, tenant.id)
     if not membership:
         raise HTTPException(
@@ -119,7 +189,6 @@ async def get_current_actor(
             detail=f"User '{user.email}' is not a member of tenant '{tenant.slug}'.",
         )
 
-    # 6. Parse role and resolve permissions
     try:
         actor_role = RoleEnum(membership.role)
     except ValueError:
@@ -131,6 +200,30 @@ async def get_current_actor(
         overrides=membership.permissions_override,
     )
 
+    # Auto-sync role into tenant DB model_has_roles
+    try:
+        async for tenant_session in TenantDatabaseManager.get_tenant_session(db_name):
+            role_obj = (
+                await tenant_session.execute(select(Role).where(Role.name == actor_role.value))
+            ).scalar_one_or_none()
+            if role_obj:
+                check_mr = (
+                    await tenant_session.execute(
+                        select(ModelHasRole).where(
+                            ModelHasRole.role_id == role_obj.id,
+                            ModelHasRole.model_id == user.id,
+                            ModelHasRole.model_type == "User",
+                        )
+                    )
+                ).scalar_one_or_none()
+                if not check_mr:
+                    tenant_session.add(
+                        ModelHasRole(role_id=role_obj.id, model_type="User", model_id=user.id)
+                    )
+                    await tenant_session.commit()
+    except Exception as exc:
+        logger.debug("Could not auto-sync role to tenant DB: %s", exc)
+
     return CurrentActor(
         user_id=user.id,
         email=user.email,
@@ -139,6 +232,7 @@ async def get_current_actor(
         tenant_id=tenant.id,
         tenant_slug=tenant.slug,
         permissions=perms,
+        full_name=user.full_name,
     )
 
 
@@ -157,6 +251,7 @@ async def get_current_platform_actor(
         tenant_id=None,
         tenant_slug=None,
         permissions=ALL_PERMISSIONS if user.is_super_admin else frozenset(),
+        full_name=user.full_name,
     )
 
 

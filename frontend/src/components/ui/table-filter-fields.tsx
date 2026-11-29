@@ -11,6 +11,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+import {
+  SearchablePaginatedSelect,
+  type OptionInfo,
+  type PaginatedResult,
+} from "@/components/ui/searchable-paginated-select";
+
 export interface FilterOption {
   value: string;
   label: string;
@@ -19,9 +25,17 @@ export interface FilterOption {
 export interface TableFilterDef {
   key: string;
   label: string;
-  valueType?: "select" | "text" | "date";
+  valueType?: "select" | "text" | "date" | "async-select";
   options?: FilterOption[];
   placeholder?: string;
+  searchPlaceholder?: string;
+  fetchOptions?: (params: { page: number; perPage: number; search: string }) => Promise<PaginatedResult<any>>;
+  resolveOption?: (value: string) => Promise<OptionInfo | null>;
+  getOptionValue?: (item: any) => string;
+  getOptionLabel?: (item: any) => string;
+  getOptionDescription?: (item: any) => string | undefined;
+  getOptionBadge?: (item: any) => string | undefined;
+  pageSize?: number;
 }
 
 export function TableFilterFields({
@@ -47,6 +61,37 @@ export function TableFilterFields({
                 value={val}
                 onChange={(e) => onValueChange(def.key, e.target.value)}
                 aria-label={def.label}
+              />
+            </div>
+          );
+        }
+
+        if (def.valueType === "async-select" && def.fetchOptions) {
+          return (
+            <div key={def.key} className="flex flex-col gap-1.5 min-w-48">
+              <Label className="text-xs text-muted-foreground">{def.label}</Label>
+              <SearchablePaginatedSelect
+                value={val || undefined}
+                onChange={(next) => onValueChange(def.key, next ?? "")}
+                placeholder={def.placeholder ?? `All ${def.label}s`}
+                searchPlaceholder={def.searchPlaceholder ?? `Search ${def.label}...`}
+                fetchPage={def.fetchOptions}
+                resolveOption={def.resolveOption}
+                getOptionValue={(item: any) =>
+                  def.getOptionValue ? def.getOptionValue(item) : String(item.value || item.id || item)
+                }
+                getOptionLabel={(item: any) =>
+                  def.getOptionLabel ? def.getOptionLabel(item) : String(item.label || item.name || item)
+                }
+                getOptionDescription={(item: any) =>
+                  def.getOptionDescription ? def.getOptionDescription(item) : item.description
+                }
+                getOptionBadge={(item: any) =>
+                  def.getOptionBadge ? def.getOptionBadge(item) : item.badge || item.provider
+                }
+                pageSize={def.pageSize ?? 10}
+                size="action"
+                allowClear
               />
             </div>
           );

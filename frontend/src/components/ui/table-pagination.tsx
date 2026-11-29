@@ -4,6 +4,7 @@ import { useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useI18n } from "@/context/i18n-context";
 
 function subscribeViewport(onChange: () => void) {
   window.addEventListener("resize", onChange);
@@ -59,6 +60,7 @@ export function TablePagination({
   onPageChange,
   summary,
 }: TablePaginationProps) {
+  const { t } = useI18n();
   const compact = useSyncExternalStore(subscribeViewport, narrowViewport, serverViewport);
   const pages = useMemo(() => pageLinks(pageIndex, pageCount, compact), [pageIndex, pageCount, compact]);
 
@@ -81,8 +83,8 @@ export function TablePagination({
         {summary}
       </div>
       <div data-slot="table-pagination-controls" className="ms-auto flex flex-nowrap items-center gap-1">
-        {navigationButton("First page", onFirst, !canPrevious, <ChevronFirst />)}
-        {navigationButton("Previous page", onPrevious, !canPrevious, <ChevronLeft />)}
+        {navigationButton(t("common.first_page", "First page"), onFirst, !canPrevious, <ChevronFirst className="rtl:rotate-180" />)}
+        {navigationButton(t("common.previous_page", "Previous page"), onPrevious, !canPrevious, <ChevronLeft className="rtl:rotate-180" />)}
         {pages.map((page, index) =>
           page === "…" ? (
             <span key={`ellipsis-${index}`} aria-hidden="true" className="px-1 text-xs text-muted-foreground">
@@ -104,12 +106,12 @@ export function TablePagination({
                   </Button>
                 }
               />
-              <TooltipContent>Go to page {page + 1}</TooltipContent>
+              <TooltipContent>{page + 1}</TooltipContent>
             </Tooltip>
           )
         )}
-        {navigationButton("Next page", onNext, !canNext, <ChevronRight />)}
-        {navigationButton("Last page", onLast, !canNext, <ChevronLast />)}
+        {navigationButton(t("common.next_page", "Next page"), onNext, !canNext, <ChevronRight className="rtl:rotate-180" />)}
+        {navigationButton(t("common.last_page", "Last page"), onLast, !canNext, <ChevronLast className="rtl:rotate-180" />)}
       </div>
     </div>
   );

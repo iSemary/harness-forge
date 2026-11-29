@@ -48,6 +48,7 @@ import { DateTimeCell } from "@/components/date-time-cell";
 import { isDateTimeValue } from "@/lib/datetime";
 import { readTablePreferences, writeTablePreferences, type TableDensity } from "@/lib/table-preferences";
 import type { PaginationMeta } from "@/lib/resources";
+import { useI18n } from "@/context/i18n-context";
 import { cn } from "@/lib/utils";
 
 export interface TableColumnMeta {
@@ -123,6 +124,7 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
   searchValue,
   onTableChange,
 }: DataTableProps<TData>) {
+  const { t } = useI18n();
   const initialPrefs = useMemo(() => readTablePreferences(persistenceKey), [persistenceKey]);
   const [density, setDensity] = useState<TableDensity>(initialPrefs.density ?? "comfortable");
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(
@@ -343,8 +345,8 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
                   setGlobalFilter(e.target.value);
                   setPagination((p) => ({ ...p, pageIndex: 0 }));
                 }}
-                placeholder="Search..."
-                aria-label="Search..."
+                placeholder={t("common.search", "Search...")}
+                aria-label={t("common.search", "Search...")}
                 size="action"
                 className="ps-9 pe-3"
               />
@@ -386,7 +388,7 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
                 disabled={bulkDeleteLoading}
               >
                 <Trash2 />
-                Delete Selected
+                {t("common.bulk_delete", "Delete Selected")}
               </Button>
             ) : null}
 
@@ -398,7 +400,7 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
                       type="button"
                       variant="ghost"
                       size="icon-lg"
-                      aria-label="Row density"
+                      aria-label={t("common.density", "Row density")}
                       aria-pressed={density === "compact"}
                       onClick={() => setDensity((c) => (c === "compact" ? "comfortable" : "compact"))}
                     >
@@ -407,7 +409,7 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
                   }
                 />
                 <TooltipContent>
-                  {density === "compact" ? "Comfortable rows" : "Compact rows"}
+                  {density === "compact" ? t("common.comfortable", "Comfortable rows") : t("common.compact", "Compact rows")}
                 </TooltipContent>
               </Tooltip>
             ) : null}
@@ -417,14 +419,14 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
                 <TooltipTrigger
                   render={
                     <summary
-                      aria-label="Columns"
+                      aria-label={t("common.columns", "Columns")}
                       className="flex cursor-pointer list-none items-center justify-center h-9 w-9 hover:bg-muted rounded-md transition-colors"
                     >
                       <TableProperties className="size-4" />
                     </summary>
                   }
                 />
-                <TooltipContent>Columns</TooltipContent>
+                <TooltipContent>{t("common.columns", "Columns")}</TooltipContent>
               </Tooltip>
               <div className="absolute end-0 z-50 mt-1 w-56 rounded-md border border-border/70 bg-popover p-2 shadow-md">
                 <div className="max-h-72 space-y-1 overflow-y-auto">
@@ -433,11 +435,14 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
                     .filter((c) => c.id !== "actions" && c.id !== "select")
                     .map((column) => {
                       const colMeta = column.columnDef.meta as TableColumnMeta | undefined;
-                      const label =
+                      const rawLabel =
                         colMeta?.label ??
                         (typeof column.columnDef.header === "string"
                           ? column.columnDef.header
                           : column.id);
+                      const label = typeof rawLabel === "string"
+                        ? t(`common.${rawLabel.toLowerCase().replace(/\s+/g, "_")}`, rawLabel)
+                        : rawLabel;
                       return (
                         <label
                           key={column.id}
@@ -460,7 +465,7 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
                     onClick={() => setColumnVisibility({})}
                   >
                     <RotateCcw className="size-3.5" />
-                    Reset columns
+                    {t("common.reset_columns", "Reset columns")}
                   </button>
                 </div>
               </div>
@@ -474,14 +479,14 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
                       type="button"
                       variant="ghost"
                       size="icon-lg"
-                      aria-label="Export CSV"
+                      aria-label={t("common.export", "Export CSV")}
                       onClick={() => void handleExportCsv()}
                     >
                       <Download className="size-4" />
                     </Button>
                   }
                 />
-                <TooltipContent>Export CSV</TooltipContent>
+                <TooltipContent>{t("common.export", "Export CSV")}</TooltipContent>
               </Tooltip>
             ) : null}
 
@@ -495,13 +500,13 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
                       size="icon-lg"
                       onClick={() => void onRefresh()}
                       loading={loading}
-                      aria-label="Refresh"
+                      aria-label={t("common.refresh", "Refresh")}
                     >
                       <RefreshCw className="size-4" />
                     </Button>
                   }
                 />
-                <TooltipContent>Refresh</TooltipContent>
+                <TooltipContent>{t("common.refresh", "Refresh")}</TooltipContent>
               </Tooltip>
             ) : null}
 
@@ -525,9 +530,9 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
           summary={
             <span className="inline-flex flex-wrap gap-x-3 tabular-nums">
               <span data-slot="table-record-range">
-                Showing {fromRow}–{toRow} of {totalRows} records
+                {t("common.showing", "Showing")} {fromRow}–{toRow} {t("common.of", "of")} {totalRows} {t("common.records", "records")}
               </span>
-              {selectedCount > 0 && <span>Selected: {selectedCount}</span>}
+              {selectedCount > 0 && <span>{t("common.selected", "Selected")}: {selectedCount}</span>}
             </span>
           }
         />
@@ -562,6 +567,11 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
                       ? () => handleServerSort(header.column.id)
                       : header.column.getToggleSortingHandler();
 
+                    const headerRaw = header.column.columnDef.header;
+                    const renderedHeader = typeof headerRaw === "string"
+                      ? t(`common.${headerRaw.toLowerCase().replace(/\s+/g, "_")}`, headerRaw)
+                      : flexRender(headerRaw, header.getContext());
+
                     return (
                       <th
                         key={header.id}
@@ -577,7 +587,7 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
                             onClick={onSort}
                             className="inline-flex items-center gap-1.5 font-medium hover:text-primary transition-colors"
                           >
-                            {flexRender(header.column.columnDef.header, header.getContext())}
+                            {renderedHeader}
                             {sorted === "asc" ? (
                               <ArrowUp className="size-3.5 text-primary" />
                             ) : sorted === "desc" ? (
@@ -587,7 +597,7 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
                             )}
                           </button>
                         ) : (
-                          flexRender(header.column.columnDef.header, header.getContext())
+                          renderedHeader
                         )}
                       </th>
                     );
@@ -622,7 +632,9 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
                         <Inbox className="size-9 text-muted-foreground/50" />
                         <div className="space-y-1">
                           <p className="text-sm font-medium text-foreground">
-                            {filtersActive ? "No matching records" : "No records found"}
+                            {filtersActive
+                              ? t("common.no_matching_records", "No matching records")
+                              : t("common.no_records_found", "No records found")}
                           </p>
                           <p className="text-xs text-muted-foreground">
                             {filtersActive
@@ -632,7 +644,7 @@ export function DataTable<TData extends { uuid?: string; id?: string }>({
                         </div>
                         {filtersActive && onClearFilters ? (
                           <Button type="button" variant="outline" size="action" onClick={onClearFilters}>
-                            Clear Filters
+                            {t("common.clear_filters", "Clear Filters")}
                           </Button>
                         ) : (
                           emptyStateAction

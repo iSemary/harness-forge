@@ -3,10 +3,10 @@ import uuid
 from sqlalchemy import String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.database import Base, SoftDeleteMixin, TenantScopedMixin, TimestampMixin
+from app.core.database import SoftDeleteMixin, TenantBase, TenantScopedMixin, TimestampMixin
 
 
-class Project(Base, TenantScopedMixin, TimestampMixin, SoftDeleteMixin):
+class Project(TenantBase, TenantScopedMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "projects"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)

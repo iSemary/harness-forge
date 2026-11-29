@@ -8,6 +8,33 @@ import type { SimpleCRUDConfig } from "@/components/crud-types";
 import { CopyableId } from "@/components/copyable-id";
 import { DateTimeCell } from "@/components/date-time-cell";
 import { executionsApi, type ExecutionRow } from "@/lib/resources";
+import { useI18n } from "@/context/i18n-context";
+
+function ExecutionTriggerBadge({ trigger }: { trigger: string }) {
+  const { t } = useI18n();
+  return (
+    <Badge variant="outline" size="sm" className="text-[10px] h-5 capitalize">
+      {t(`common.${trigger}`, trigger)}
+    </Badge>
+  );
+}
+
+function ExecutionStatusBadge({ status }: { status: string }) {
+  const { t } = useI18n();
+  const variant =
+    status === "completed"
+      ? "success"
+      : status === "failed"
+      ? "destructive"
+      : status === "running"
+      ? "warning"
+      : "secondary";
+  return (
+    <Badge variant={variant} size="sm" className="text-[10px] h-5 capitalize">
+      {t(`common.${status}`, status)}
+    </Badge>
+  );
+}
 
 const config: SimpleCRUDConfig<ExecutionRow> = {
   title: "Executions",
@@ -45,6 +72,7 @@ const config: SimpleCRUDConfig<ExecutionRow> = {
         { value: "api", label: "API" },
         { value: "schedule", label: "Schedule" },
         { value: "webhook", label: "Webhook" },
+        { value: "playground", label: "Playground" },
       ],
     },
     {
@@ -88,6 +116,7 @@ const config: SimpleCRUDConfig<ExecutionRow> = {
         { value: "api", label: "API" },
         { value: "schedule", label: "Schedule" },
         { value: "webhook", label: "Webhook" },
+        { value: "playground", label: "Playground" },
       ],
     },
     { key: "date_from", label: "Date from", valueType: "date" },
@@ -104,32 +133,13 @@ const config: SimpleCRUDConfig<ExecutionRow> = {
       accessorKey: "trigger_type",
       header: "Trigger",
       meta: { label: "Trigger" },
-      cell: ({ row }) => (
-        <Badge variant="outline" className="h-auto px-2 py-0.5 text-xs capitalize">
-          {row.original.trigger_type}
-        </Badge>
-      ),
+      cell: ({ row }) => <ExecutionTriggerBadge trigger={row.original.trigger_type} />,
     },
     {
       accessorKey: "status",
       header: "Status",
       meta: { label: "Status" },
-      cell: ({ row }) => (
-        <Badge
-          variant={
-            row.original.status === "completed"
-              ? "success"
-              : row.original.status === "failed"
-              ? "destructive"
-              : row.original.status === "running"
-              ? "warning"
-              : "secondary"
-          }
-          className="h-auto px-2 py-0.5 text-xs capitalize"
-        >
-          {row.original.status}
-        </Badge>
-      ),
+      cell: ({ row }) => <ExecutionStatusBadge status={row.original.status} />,
     },
     {
       accessorKey: "tokens_used",

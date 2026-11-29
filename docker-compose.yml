@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     container_name: harnessforge_postgres
     restart: unless-stopped
     environment:
@@ -11,12 +11,26 @@ services:
       - "127.0.0.1:5435:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U harnessforge -d harnessforge"]
       interval: 3s
       timeout: 3s
       retries: 5
       start_period: 5s
+
+  redis:
+    image: redis:7-alpine
+    container_name: harnessforge_redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6385:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+      start_period: 3s
 
   backend:
     build:
@@ -28,8 +42,15 @@ services:
       - ENVIRONMENT=development
       - DEBUG=True
       - ROOT_DOMAIN=harness-forge.test
-      - DATABASE_URL=postgresql+asyncpg://harnessforge:harnessforge_secret@postgres:5432/harnessforge
-      - DATABASE_SYNC_URL=postgresql://harnessforge:harnessforge_secret@postgres:5432/harnessforge
+      - DATABASE_URL=postgresql+asyncpg://harnessforge:harnessforge_secret@postgres:5432/harnessforge_landlord
+      - DATABASE_SYNC_URL=postgresql://harnessforge:harnessforge_secret@postgres:5432/harnessforge_landlord
+      - LANDLORD_DATABASE_URL=postgresql+asyncpg://harnessforge:harnessforge_secret@postgres:5432/harnessforge_landlord
+      - LANDLORD_DATABASE_SYNC_URL=postgresql://harnessforge:harnessforge_secret@postgres:5432/harnessforge_landlord
+      - UTILITIES_DATABASE_URL=postgresql+asyncpg://harnessforge:harnessforge_secret@postgres:5432/harnessforge_utilities
+      - UTILITIES_DATABASE_SYNC_URL=postgresql://harnessforge:harnessforge_secret@postgres:5432/harnessforge_utilities
+      - POSTGRES_ADMIN_DATABASE_URL=postgresql+asyncpg://harnessforge:harnessforge_secret@postgres:5432/postgres
+      - POSTGRES_ADMIN_DATABASE_SYNC_URL=postgresql://harnessforge:harnessforge_secret@postgres:5432/postgres
+      - REDIS_URL=redis://redis:6379/0
       - SECRET_KEY=super-secret-development-key-change-in-production-123456789
       - ACCESS_TOKEN_EXPIRE_MINUTES=60
       - REFRESH_TOKEN_EXPIRE_DAYS=7
@@ -42,6 +63,9 @@ services:
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
       - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}
       - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -50,6 +74,42 @@ services:
       - "127.0.0.1:8001:8000"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/backend.Dockerfile
+    container_name: harnessforge_worker
+    restart: unless-stopped
+    command: ["arq", "app.workers.worker.WorkerSettings"]
+    environment:
+      - ENVIRONMENT=development
+      - DEBUG=True
+      - ROOT_DOMAIN=harness-forge.test
+      - DATABASE_URL=postgresql+asyncpg://harnessforge:harnessforge_secret@postgres:5432/harnessforge_landlord
+      - DATABASE_SYNC_URL=postgresql://harnessforge:harnessforge_secret@postgres:5432/harnessforge_landlord
+      - LANDLORD_DATABASE_URL=postgresql+asyncpg://harnessforge:harnessforge_secret@postgres:5432/harnessforge_landlord
+      - LANDLORD_DATABASE_SYNC_URL=postgresql://harnessforge:harnessforge_secret@postgres:5432/harnessforge_landlord
+      - UTILITIES_DATABASE_URL=postgresql+asyncpg://harnessforge:harnessforge_secret@postgres:5432/harnessforge_utilities
+      - UTILITIES_DATABASE_SYNC_URL=postgresql://harnessforge:harnessforge_secret@postgres:5432/harnessforge_utilities
+      - POSTGRES_ADMIN_DATABASE_URL=postgresql+asyncpg://harnessforge:harnessforge_secret@postgres:5432/postgres
+      - POSTGRES_ADMIN_DATABASE_SYNC_URL=postgresql://harnessforge:harnessforge_secret@postgres:5432/postgres
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=super-secret-development-key-change-in-production-123456789
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./backend:/workspace/backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   frontend:

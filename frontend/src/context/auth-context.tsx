@@ -9,6 +9,7 @@ export interface AuthUser {
   full_name: string;
   is_active: boolean;
   is_super_admin: boolean;
+  is_landlord?: boolean;
   role: string;
   tenant_slug?: string | null;
   permissions: string[];
@@ -57,9 +58,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         payload.tenant_name = tenantName;
       }
       const res = await api.post("/auth/login", payload);
-      const slug = (res.data as { tenant?: { slug?: string } })?.tenant?.slug || tenantName;
-      if (slug && typeof window !== "undefined") {
-        window.localStorage.setItem("hf_tenant_slug", slug);
+      const loginData = res.data as { is_landlord?: boolean; tenant?: { slug?: string } };
+      const slug = loginData?.tenant?.slug || tenantName;
+      if (typeof window !== "undefined") {
+        if (loginData?.is_landlord) {
+          window.localStorage.removeItem("hf_tenant_slug");
+        } else if (slug) {
+          window.localStorage.setItem("hf_tenant_slug", slug);
+        }
       }
       await refresh();
     },

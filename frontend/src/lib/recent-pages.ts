@@ -1,6 +1,7 @@
 export interface RecentPage {
   href: string;
   label: string;
+  translationKey?: string;
   visitedAt: number;
 }
 
@@ -18,13 +19,13 @@ export function readRecentPages(): RecentPage[] {
   }
 }
 
-export function recordRecentPage(href: string, label: string): RecentPage[] {
+export function recordRecentPage(href: string, label: string, translationKey?: string): RecentPage[] {
   if (typeof window === "undefined") return [];
   const current = readRecentPages().filter((item) => item.href !== href);
-  const next: RecentPage[] = [{ href, label, visitedAt: Date.now() }, ...current].slice(
-    0,
-    MAX_RECENT
-  );
+  const next: RecentPage[] = [
+    { href, label, translationKey, visitedAt: Date.now() },
+    ...current,
+  ].slice(0, MAX_RECENT);
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {

@@ -31,3 +31,29 @@ export function SegmentedPillProgress({
     </div>
   );
 }
+
+export function SegmentedProgress({
+  value = 0,
+  max = 100,
+  segments = 36,
+  className,
+  colorClass,
+}: {
+  value: number;
+  max?: number;
+  segments?: number;
+  className?: string;
+  colorClass?: string;
+}) {
+  const ratio = Math.max(0, Math.min(1, max > 0 ? value / max : 0));
+  const completedSegments = Math.round(ratio * segments);
+  return (
+    <SegmentedPillProgress
+      totalSegments={segments}
+      completedSegments={completedSegments}
+      colorClass={colorClass}
+      className={className}
+    />
+  );
+}
+

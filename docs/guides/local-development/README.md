@@ -12,12 +12,22 @@ This guide explains how to run HarnessForge locally with wildcard subdomain rout
 ---
 
 ## 1. Configure Local DNS & Reverse Proxy
-Add the test domains to `/etc/hosts`:
+### Automatic Wildcard DNS (Recommended)
+To automatically resolve `*.harness-forge.test` (and all other `.test` domains) to `127.0.0.1` without needing to modify `/etc/hosts` for every new tenant:
+```bash
+./scripts/local/setup-wildcard-dns.sh
+```
+This configures NetworkManager's `dnsmasq` plugin with `address=/.test/127.0.0.1`.
+
+### Static Hosts Entry (Fallback)
+If you prefer not to use NetworkManager dnsmasq, add baseline test domains to `/etc/hosts`:
 ```bash
 ./scripts/local/setup-hosts.sh
 ```
+*Note: Without wildcard DNS, any new tenant created during onboarding (e.g. `[tenant].harness-forge.test`) will need to be added to `/etc/hosts` manually.*
 
-If your host machine already runs system Nginx on port 80 (for other `.test` projects), bridge the domain to the container:
+### Host Nginx Bridge (Port 80)
+If your host machine already runs system Nginx on port 80 (e.g. for other `.test` projects), bridge `*.harness-forge.test` to the Docker Nginx container (port 8085):
 ```bash
 ./scripts/local/setup-nginx.sh
 ```

@@ -1,3 +1,0 @@
-"""
-Deployments service template placeholder.
-"""

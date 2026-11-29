@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiClient } from "@/lib/api-client";
+import api from "@/lib/api";
 
 export interface TenantData {
   id: string;
@@ -22,9 +22,9 @@ export function useTenant() {
 
     async function loadTenant() {
       try {
-        const data = await apiClient<TenantData>("tenants/current");
+        const res = await api.get<TenantData>("/tenants/current");
         if (mounted) {
-          setTenant(data);
+          setTenant(res.data);
           setError(null);
         }
       } catch (err: any) {

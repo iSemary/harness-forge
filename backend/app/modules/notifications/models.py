@@ -4,10 +4,10 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.database import Base, TenantScopedMixin
+from app.core.database import TenantBase, TenantScopedMixin
 
 
-class Notification(Base, TenantScopedMixin):
+class Notification(TenantBase, TenantScopedMixin):
     __tablename__ = "notifications"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)

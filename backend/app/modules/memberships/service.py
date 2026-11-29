@@ -9,9 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.security import hash_password, verify_password
-from app.modules.memberships.models import Membership, PasswordResetToken, User
+from app.modules.memberships.models import PasswordResetToken, User
 from app.modules.memberships.schemas import UserCreate
-from app.security.permissions import RoleEnum
+from app.modules.roles.landlord_models import LandlordModelHasRole, LandlordRole
+from app.modules.tenants.models import TenantOwner
 
 
 class UserService:
@@ -23,8 +24,11 @@ class UserService:
     async def get_by_email(db: AsyncSession, email: str) -> User | None:
         stmt = (
             select(User)
-            .options(selectinload(User.memberships))
-            .where(User.email == email.lower())
+            .options(
+                selectinload(User.roles).selectinload(LandlordRole.permissions),
+                selectinload(User.tenant_ownerships).selectinload(TenantOwner.tenant),
+            )
+            .where(User.email == email.lower(), User.deleted_at.is_(None))
         )
         result = await db.execute(stmt)
         return result.scalar_one_or_none()
@@ -33,8 +37,11 @@ class UserService:
     async def get_by_id(db: AsyncSession, user_id: uuid.UUID) -> User | None:
         stmt = (
             select(User)
-            .options(selectinload(User.memberships))
-            .where(User.id == user_id)
+            .options(
+                selectinload(User.roles).selectinload(LandlordRole.permissions),
+                selectinload(User.tenant_ownerships).selectinload(TenantOwner.tenant),
+            )
+            .where(User.id == user_id, User.deleted_at.is_(None))
         )
         result = await db.execute(stmt)
         return result.scalar_one_or_none()
@@ -45,10 +52,24 @@ class UserService:
             email=data.email.lower(),
             full_name=data.full_name,
             hashed_password=hash_password(data.password),
-            is_super_admin=is_super_admin,
         )
         db.add(user)
         await db.flush()
+
+        if is_super_admin:
+            role_obj = (
+                await db.execute(select(LandlordRole).where(LandlordRole.name == "super_admin"))
+            ).scalar_one_or_none()
+            if role_obj:
+                db.add(
+                    LandlordModelHasRole(
+                        role_id=role_obj.id,
+                        model_type="User",
+                        model_id=user.id,
+                    )
+                )
+                await db.flush()
+
         await db.refresh(user)
         return user
 
@@ -124,34 +145,47 @@ class UserService:
         await db.commit()
         return True, "Password reset successfully."
 
-
-class MembershipService:
+class TenantOwnerService:
+    """
+    Service managing platform user associations to tenant organizations.
+    """
     @staticmethod
-    async def add_member(
+    async def add_owner(
         db: AsyncSession,
         user_id: uuid.UUID,
         tenant_id: uuid.UUID,
-        role: str = RoleEnum.REVIEWER.value,
+        role: str = "owner",
         permissions_override: dict[str, Any] | None = None,
-    ) -> Membership:
-        membership = Membership(
+        status: str = "active",
+    ) -> TenantOwner:
+        owner = TenantOwner(
             user_id=user_id,
             tenant_id=tenant_id,
             role=role,
+            status=status,
             permissions_override=permissions_override,
         )
-        db.add(membership)
+        db.add(owner)
         await db.flush()
-        await db.refresh(membership)
-        return membership
+        await db.refresh(owner)
+        return owner
 
     @staticmethod
-    async def get_membership(
+    async def get_owner(
         db: AsyncSession, user_id: uuid.UUID, tenant_id: uuid.UUID
-    ) -> Membership | None:
-        stmt = select(Membership).where(
-            Membership.user_id == user_id,
-            Membership.tenant_id == tenant_id,
+    ) -> TenantOwner | None:
+        stmt = select(TenantOwner).where(
+            TenantOwner.user_id == user_id,
+            TenantOwner.tenant_id == tenant_id,
+            TenantOwner.deleted_at.is_(None),
         )
         result = await db.execute(stmt)
         return result.scalar_one_or_none()
+
+    # Backward compatibility aliases
+    add_member = add_owner
+    get_membership = get_owner
+
+
+# Backward compatibility alias
+MembershipService = TenantOwnerService

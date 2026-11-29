@@ -19,6 +19,7 @@ class TenantBase(BaseModel):
 class TenantCreate(TenantBase):
     plan: str = "starter"
     is_active: bool = True
+    database: str | None = None
     settings: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -26,6 +27,7 @@ class TenantUpdate(BaseModel):
     name: str | None = Field(None, min_length=2, max_length=255)
     is_active: bool | None = None
     plan: str | None = None
+    database: str | None = None
     settings: dict[str, Any] | None = None
 
 
@@ -35,6 +37,7 @@ class TenantResponse(TenantBase):
     id: UUID
     is_active: bool
     plan: str
+    database: str = Field(default="")
     settings: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime
     updated_at: datetime

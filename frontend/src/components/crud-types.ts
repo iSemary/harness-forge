@@ -9,14 +9,51 @@ export interface FieldOption {
   label: string;
 }
 
+export interface AsyncSelectOption {
+  value: string;
+  label: string;
+  description?: string;
+  badge?: string;
+}
+
 export interface FieldDef {
   name: string;
   label: string;
-  type?: "text" | "textarea" | "select" | "number" | "switch" | "url";
+  type?:
+    | "text"
+    | "textarea"
+    | "select"
+    | "async-select"
+    | "badge-select"
+    | "multi-select"
+    | "number"
+    | "switch"
+    | "url"
+    | "media";
   placeholder?: string;
+  searchPlaceholder?: string;
   required?: boolean;
   options?: FieldOption[];
-  defaultValue?: string | number | boolean;
+  badgeOptions?: Array<{ value: string; label: string; description?: string }>;
+  badgeSuggestions?: string[];
+  fetchOptions?: (params: { page: number; perPage: number; search: string }) => Promise<{
+    items: any[];
+    total: number;
+    page: number;
+    per_page: number;
+    total_pages: number;
+  }>;
+  resolveOption?: (value: string) => Promise<AsyncSelectOption | null>;
+  getOptionValue?: (item: any) => string;
+  getOptionLabel?: (item: any) => string;
+  getOptionDescription?: (item: any) => string | undefined;
+  getOptionBadge?: (item: any) => string | undefined;
+  pageSize?: number;
+  accept?: string;
+  maxSizeMb?: number;
+  mediaVariant?: "avatar" | "card";
+  aspectHint?: string;
+  defaultValue?: string | number | boolean | string[];
   helperText?: string;
   disabledOnEdit?: boolean;
 }

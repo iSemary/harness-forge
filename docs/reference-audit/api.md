@@ -1,6 +1,4 @@
-# Reference Backend API Audit (`saas-dashboard/backend`)
-
-Source repository: `/home/abdelrahman/me/personal-projects/saas/saas-dashboard/backend` (read-only).
+# Reference Backend API Audit
 
 ---
 

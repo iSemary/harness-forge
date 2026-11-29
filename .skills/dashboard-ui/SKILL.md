@@ -3,12 +3,6 @@ name: dashboard-ui
 description: Reference-Aligned UI/UX Design System Specification for HarnessForge Frontend Dashboard (Tailwind v4 + shadcn base-nova)
 ---
 
-# Dashboard UI Design System Specification
-
-This skill documents the visual, structural, and interaction design system for HarnessForge (`frontend/`), aligned with the `saas` reference (`base-nova` + Tailwind CSS v4 + OKLCH tokens). All dashboard pages, shells, and feature components must follow these rules.
-
----
-
 ## 1. Stack & Token Architecture (`frontend/src/app/globals.css`)
 
 - **Framework:** Next.js App Router + Tailwind CSS v4 (`@tailwindcss/postcss`, `@theme inline`) + `tw-animate-css` + `shadcn` `base-nova` (`@base-ui/react`).
@@ -64,7 +58,7 @@ Every list page (`/dashboard/projects`, `/dashboard/agents`, `/dashboard/executi
    - Toolbar: left search input (`size="action"`), right controls (`Views` saved-views dropdown, per-page `Select`, conditional `Delete Selected`, density toggle, column visibility dropdown, CSV export, refresh).
    - Top & bottom `TablePagination` (`Showing X–Y of N records` above table).
    - Table wrapper `rounded-lg border border-border/70 bg-background` with sticky `bg-muted` header, `px-3 py-2` comfortable / `px-3 py-1` compact cell padding, `CopyableId`, `DateTimeCell`, status `Badge`, and row actions (`ActivityLogButton`, Edit, Delete / Restore / Force Delete).
-4. **Sheets & Dialogs:** `CrudFormSheet` for create/edit, `ConfirmDialog` for delete/bulk-delete/force-delete, `ImportSheet` for CSV import.
+4. **Sheets & Dialogs:** `CrudFormSheet` for create/edit (resizable side modal with widened ~920px default width and drag handle), `ConfirmDialog` for delete/bulk-delete/force-delete, `ImportSheet` for CSV import.
 
 ---
 

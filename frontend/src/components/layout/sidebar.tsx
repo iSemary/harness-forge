@@ -4,15 +4,18 @@ import React from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  LayoutDashboard,
-  FolderGit2,
+  Activity,
   Bot,
-  Hammer,
-  PlaySquare,
   Building2,
-  Settings,
-  Search,
   ChevronRight,
+  FolderGit2,
+  Hammer,
+  LayoutDashboard,
+  PlaySquare,
+  Search,
+  Settings,
+  Shield,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -47,25 +50,25 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         label: "Projects",
-        href: "/dashboard?view=projects",
+        href: "/dashboard/projects",
         icon: FolderGit2,
         hasSubmenu: true,
       },
       {
         label: "Agents",
-        href: "/dashboard?view=agents",
+        href: "/dashboard/agents",
         icon: Bot,
         hasSubmenu: true,
       },
       {
         label: "Agent Builder",
-        href: "/dashboard?view=agent-builder",
+        href: "/dashboard/agent-builder",
         icon: Hammer,
         badge: "New",
       },
       {
         label: "Executions",
-        href: "/dashboard?view=executions",
+        href: "/dashboard/executions",
         icon: PlaySquare,
       },
     ],
@@ -74,13 +77,23 @@ const NAV_GROUPS: NavGroup[] = [
     group: "Administration",
     items: [
       {
-        label: "Tenants",
-        href: "/dashboard?view=tenants",
-        icon: Building2,
+        label: "Team Members",
+        href: "/dashboard/users",
+        icon: Users,
+      },
+      {
+        label: "Roles & Permissions",
+        href: "/dashboard/roles",
+        icon: Shield,
+      },
+      {
+        label: "Activity Logs",
+        href: "/dashboard/activity-logs",
+        icon: Activity,
       },
       {
         label: "Settings",
-        href: "/dashboard?view=settings",
+        href: "/dashboard/settings",
         icon: Settings,
       },
     ],
@@ -165,7 +178,8 @@ export function Sidebar({
               const Icon = item.icon;
               const isBaseDashboard = item.href === "/dashboard" && pathname === "/dashboard" && !currentView;
               const isViewMatch = currentView && item.href.includes(`view=${currentView}`);
-              const isActive = isBaseDashboard || isViewMatch;
+              const isPathMatch = item.href !== "/dashboard" && pathname.startsWith(item.href);
+              const isActive = isBaseDashboard || isViewMatch || isPathMatch;
 
               return (
                 <Link

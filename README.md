@@ -63,7 +63,12 @@ harnessforge/
 ## Quickstart
 
 ### 1. Local Domain & Reverse Proxy Setup
-Add test domains to `/etc/hosts`:
+For automatic wildcard subdomain resolution across all newly registered tenants (`*.harness-forge.test`), configure local wildcard DNS:
+```bash
+./scripts/local/setup-wildcard-dns.sh
+```
+
+Or add baseline static entries to `/etc/hosts`:
 ```bash
 ./scripts/local/setup-hosts.sh
 ```

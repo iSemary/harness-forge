@@ -1,15 +1,15 @@
 import logging
+import urllib.parse
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.crud import record_activity
+from app.core.database import TenantDatabaseManager, get_db
 from app.core.response import api_success
 from app.core.security import create_access_token, create_refresh_token
-import urllib.parse
-
 from app.modules.memberships.schemas import (
     ForgotPasswordRequest,
     OAuthCallbackRequest,
@@ -22,11 +22,13 @@ from app.modules.memberships.schemas import (
 )
 from app.modules.memberships.service import MembershipService, UserService
 from app.modules.tenants.models import Tenant
+from app.modules.tenants.provisioner import TenantProvisioner
 from app.modules.tenants.schemas import TenantCreate
 from app.modules.tenants.service import TenantService
+from app.modules.tenants.tenant_models import TenantUser
 from app.security.permissions import RoleEnum
 from app.security.rbac import CurrentActor, get_current_actor, public_endpoint
-from app.security.tenant_context import extract_subdomain_from_host
+from app.security.tenant_context import extract_subdomain_from_host, is_landlord_host
 from app.services.email import EmailService
 
 logger = logging.getLogger(__name__)
@@ -52,6 +54,18 @@ async def login(
 ):
     user = await UserService.authenticate(db, payload.email, payload.password)
     if not user:
+        await record_activity(
+            db,
+            tenant_id=None,
+            actor_id=None,
+            actor_name=None,
+            actor_email=payload.email,
+            auditable_type="Auth",
+            auditable_id=payload.email,
+            event="login_failed",
+            new_values={"reason": "Incorrect email or password"},
+        )
+        await db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -59,11 +73,18 @@ async def login(
 
     # 1. Resolve tenant context
     host = request.headers.get("host") or request.headers.get("x-forwarded-host")
-    subdomain = extract_subdomain_from_host(host)
+    is_landlord = is_landlord_host(host)
 
     resolved_tenant: Tenant | None = None
 
-    if subdomain:
+    if is_landlord:
+        if not user.is_super_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Platform owner (super_admin) credentials are required for the landlord portal.",
+            )
+        resolved_tenant = None
+    elif (subdomain := extract_subdomain_from_host(host)):
         resolved_tenant = await TenantService.get_by_slug(db, subdomain)
         if not resolved_tenant or not resolved_tenant.is_active:
             raise HTTPException(
@@ -139,6 +160,11 @@ async def login(
             domain=cookie_domain,
             max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         )
+    elif is_landlord:
+        response.delete_cookie(
+            key="hf_tenant_slug",
+            domain=cookie_domain,
+        )
 
     token_data = TokenResponse(
         access_token=access_token,
@@ -152,6 +178,22 @@ async def login(
             "name": resolved_tenant.name,
             "slug": resolved_tenant.slug,
         }
+
+    await record_activity(
+        db,
+        tenant_id=resolved_tenant.id if resolved_tenant else None,
+        actor_id=user.id,
+        actor_name=user.full_name,
+        actor_email=user.email,
+        auditable_type="Auth",
+        auditable_id=str(user.id),
+        event="login",
+        new_values={
+            "portal": "landlord" if is_landlord else "tenant",
+            "tenant_slug": resolved_tenant.slug if resolved_tenant else None,
+        },
+    )
+    await db.commit()
 
     return api_success(data=token_data, message="Authenticated successfully")
 
@@ -181,17 +223,20 @@ async def register(
             detail="Workspace subdomain is already taken",
         )
 
-    # 3. Create Tenant
+    # 3. Provision Tenant Database & Register Tenant
+    db_name = await TenantProvisioner.provision_tenant_database(slug)
+
     tenant = await TenantService.create(
         db,
         TenantCreate(
             name=payload.workspace_name.strip(),
             slug=slug,
+            database=db_name,
             plan="starter",
         ),
     )
 
-    # 4. Create User
+    # 4. Create User in Landlord
     user = await UserService.create(
         db,
         UserCreate(
@@ -202,7 +247,7 @@ async def register(
         is_super_admin=False,
     )
 
-    # 5. Add Membership as Admin
+    # 5. Add Membership as Admin in Landlord
     await MembershipService.add_member(
         db,
         user_id=user.id,
@@ -210,6 +255,30 @@ async def register(
         role=RoleEnum.ADMIN.value,
     )
     await db.commit()
+
+    # Mirror user & admin role into isolated tenant database
+    try:
+        from app.modules.roles.models import ModelHasRole, Role
+        async for tenant_session in TenantDatabaseManager.get_tenant_session(db_name):
+            tu = TenantUser(
+                id=user.id,
+                email=user.email,
+                full_name=user.full_name,
+                hashed_password=user.hashed_password,
+                is_active=True,
+            )
+            tenant_session.add(tu)
+            await tenant_session.flush()
+            admin_role = (
+                await tenant_session.execute(select(Role).where(Role.name == "admin"))
+            ).scalar_one_or_none()
+            if admin_role:
+                tenant_session.add(
+                    ModelHasRole(role_id=admin_role.id, model_type="User", model_id=user.id)
+                )
+            await tenant_session.commit()
+    except Exception as exc:
+        logging.warning("Failed to mirror tenant user into tenant DB: %s", exc)
 
     # 6. Issue auth tokens and cookies
     access_token = create_access_token(subject=str(user.id))
@@ -262,6 +331,22 @@ async def register(
         token_type="bearer",
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     ).model_dump(mode="json")
+
+    await record_activity(
+        db,
+        tenant_id=tenant.id,
+        actor_id=user.id,
+        actor_name=user.full_name,
+        actor_email=user.email,
+        auditable_type="Auth",
+        auditable_id=str(user.id),
+        event="register",
+        new_values={
+            "workspace_name": tenant.name,
+            "workspace_slug": tenant.slug,
+        },
+    )
+    await db.commit()
 
     return api_success(
         data={
@@ -380,17 +465,34 @@ async def reset_password(
             detail=msg,
         )
 
+    await record_activity(
+        db,
+        tenant_id=None,
+        actor_id=None,
+        actor_name=None,
+        actor_email="account_recovery",
+        auditable_type="Auth",
+        auditable_id="password_reset",
+        event="password_reset",
+        new_values={"status": "completed"},
+    )
+    await db.commit()
+
     return api_success(data=None, message="Password reset successfully. You can now sign in.")
 
 
 @router.get("/me")
 async def get_current_user_profile(
+    request: Request,
     actor: CurrentActor = Depends(get_current_actor),
     db: AsyncSession = Depends(get_db),
 ):
     user = await UserService.get_by_id(db, actor.user_id)
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    host = request.headers.get("host") or request.headers.get("x-forwarded-host")
+    is_landlord = is_landlord_host(host)
 
     return api_success(
         data={
@@ -399,6 +501,7 @@ async def get_current_user_profile(
             "full_name": user.full_name,
             "is_active": user.is_active,
             "is_super_admin": user.is_super_admin,
+            "is_landlord": is_landlord,
             "role": actor.role.value,
             "tenant_slug": actor.tenant_slug,
             "permissions": sorted(p.value for p in actor.permissions),
@@ -472,7 +575,10 @@ async def oauth_authorize(
         if not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Google OAuth is not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend/.env.",
+                detail=(
+                    "Google OAuth is not configured. "
+                    "Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend/.env."
+                ),
             )
         params = {
             "client_id": settings.GOOGLE_CLIENT_ID,
@@ -490,7 +596,10 @@ async def oauth_authorize(
         if not settings.GITHUB_CLIENT_ID or not settings.GITHUB_CLIENT_SECRET:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="GitHub OAuth is not configured. Please set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in backend/.env.",
+                detail=(
+                    "GitHub OAuth is not configured. "
+                    "Please set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in backend/.env."
+                ),
             )
         params = {
             "client_id": settings.GITHUB_CLIENT_ID,
@@ -513,6 +622,7 @@ async def oauth_callback(
 ):
     """Exchanges an OAuth code for user profile, logs in or provisions user/tenant, and sets auth cookies."""
     import secrets
+
     import httpx
 
     provider_lower = provider.lower()

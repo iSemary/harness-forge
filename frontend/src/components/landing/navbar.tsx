@@ -6,6 +6,7 @@ import { ArrowRight, Menu, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { Logo } from "@/components/shared/logo";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { Button } from "@/components/ui/button";
 import { NAV_LINKS } from "@/lib/constants/landing";
 import { cn } from "@/lib/utils";
@@ -91,6 +92,9 @@ export function Navbar() {
             </a>
           </Button>
 
+          {/* Language Switcher */}
+          <LanguageSwitcher />
+
           {/* Theme Toggle */}
           <ThemeToggle />
 
@@ -117,6 +121,7 @@ export function Navbar() {
 
         {/* Mobile Hamburger Button */}
         <div className="flex items-center gap-2 sm:hidden">
+          <LanguageSwitcher />
           <ThemeToggle />
           <Button
             variant="outline"

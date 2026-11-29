@@ -18,14 +18,22 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SearchablePaginatedSelect } from "@/components/ui/searchable-paginated-select";
+import { MediaUploader } from "@/components/media-uploader";
+import { useTenantBranding } from "@/context/tenant-branding-context";
+import { useI18n } from "@/context/i18n-context";
 import { errorMessage } from "@/lib/error-copy";
-import { getTenantSettings, updateTenantSettings } from "@/lib/resources";
+import { getTenantSettings, updateTenantSettings, listAIModels, getAIModel, type AIModelRow } from "@/lib/resources";
 
 export default function SettingsPage() {
+  const { applySettings, refresh: refreshBranding } = useTenantBranding();
+  const { t } = useI18n();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [settings, setSettings] = useState<Record<string, unknown>>({
     workspace_name: "Demo Organization",
+    branding_logo: null,
+    branding_logo_media_id: null,
     timezone: "UTC",
     default_model: "gpt-4o",
     max_tokens_per_run: "16000",
@@ -59,7 +67,9 @@ export default function SettingsPage() {
     try {
       const updated = await updateTenantSettings(settings);
       setSettings((prev) => ({ ...prev, ...updated }));
-      toast.success("Settings saved");
+      applySettings(updated);
+      void refreshBranding();
+      toast.success(t("settings.settings_saved", "Settings saved"));
     } catch (err) {
       toast.error(errorMessage(err, "Failed to save settings"));
     } finally {
@@ -107,12 +117,15 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         icon={Settings}
-        title="Settings"
-        subtitle="Configure workspace preferences, runtime defaults, and notification channels"
+        title={t("settings.title", "Settings")}
+        subtitle={t(
+          "settings.subtitle",
+          "Configure workspace preferences, runtime defaults, and notification channels"
+        )}
         actions={
           <Button type="button" size="action" loading={saving} onClick={() => void handleSave()}>
             <Save />
-            Save Changes
+            {t("common.save_changes", "Save Changes")}
           </Button>
         }
       />
@@ -121,27 +134,74 @@ export default function SettingsPage() {
         <TabsList>
           <TabsTrigger value="general">
             <Globe className="size-3.5" />
-            General
+            {t("settings.tab_general", "General")}
           </TabsTrigger>
           <TabsTrigger value="runtime">
             <Shield className="size-3.5" />
-            Runtime & Security
+            {t("settings.tab_runtime", "Runtime & Security")}
           </TabsTrigger>
           <TabsTrigger value="notifications">
             <Bell className="size-3.5" />
-            Notifications
+            {t("settings.tab_notifications", "Notifications")}
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="general">
+        <TabsContent value="general" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Workspace Profile</CardTitle>
-              <CardDescription>General configuration for this tenant workspace</CardDescription>
+              <CardTitle>{t("settings.workspace_branding", "Workspace Branding")}</CardTitle>
+              <CardDescription>
+                {t(
+                  "settings.branding_desc",
+                  "Customize your organization logo displayed in the navigation sidebar and interface."
+                )}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label>{t("settings.org_logo", "Organization Logo")}</Label>
+                <MediaUploader
+                  value={
+                    settings.branding_logo
+                      ? {
+                          id: String(settings.branding_logo_media_id ?? ""),
+                          uuid: String(settings.branding_logo_media_id ?? ""),
+                          url: String(settings.branding_logo),
+                          name: "Organization Logo",
+                        }
+                      : null
+                  }
+                  onChange={(media) => {
+                    const nextLogo = media?.url ?? null;
+                    const nextId = media?.id ?? null;
+                    setVal("branding_logo", nextLogo);
+                    setVal("branding_logo_media_id", nextId);
+                    applySettings({ branding_logo: nextLogo, branding_logo_media_id: nextId });
+                  }}
+                  variant="avatar"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon"
+                  maxSize={5}
+                  aspectHint="1:1"
+                  hint="Square PNG, JPG, WebP, or SVG (max 5 MB). Appears in the navigation sidebar."
+                  accessLevel="public"
+                  folder="branding"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("settings.workspace_profile", "Workspace Profile")}</CardTitle>
+              <CardDescription>
+                {t("settings.profile_desc", "General configuration for this tenant workspace")}
+              </CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="workspace_name">Workspace Display Name</Label>
+                <Label htmlFor="workspace_name">
+                  {t("settings.workspace_name", "Workspace Display Name")}
+                </Label>
                 <Input
                   id="workspace_name"
                   value={String(settings.workspace_name ?? "")}
@@ -149,7 +209,7 @@ export default function SettingsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="timezone">Timezone</Label>
+                <Label htmlFor="timezone">{t("settings.timezone", "Timezone")}</Label>
                 <Select
                   value={String(settings.timezone ?? "UTC")}
                   onValueChange={(v) => setVal("timezone", v)}
@@ -172,29 +232,65 @@ export default function SettingsPage() {
         <TabsContent value="runtime">
           <Card>
             <CardHeader>
-              <CardTitle>Agent Runtime & Security</CardTitle>
-              <CardDescription>Default model selection, token guardrails, and audit retention</CardDescription>
+              <CardTitle>{t("settings.runtime_title", "Agent Runtime & Security")}</CardTitle>
+              <CardDescription>
+                {t(
+                  "settings.runtime_desc",
+                  "Default model selection, token guardrails, and audit retention"
+                )}
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="default_model">Default Model</Label>
-                  <Select
-                    value={String(settings.default_model ?? "gpt-4o")}
-                    onValueChange={(v) => setVal("default_model", v)}
-                  >
-                    <SelectTrigger id="default_model" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="gpt-4o">GPT-4o</SelectItem>
-                      <SelectItem value="claude-3-7-sonnet">Claude 3.7 Sonnet</SelectItem>
-                      <SelectItem value="gemini-2.5-pro">Gemini 2.5 Pro</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="default_model">
+                    {t("settings.default_model", "Default Model")}
+                  </Label>
+                  <SearchablePaginatedSelect
+                    value={String(settings.default_model ?? "gpt-4.1")}
+                    onChange={(v) => setVal("default_model", v ?? "gpt-4.1")}
+                    placeholder="Select default model..."
+                    searchPlaceholder="Search 90+ models..."
+                    fetchPage={async ({ page, perPage, search }) => {
+                      const res = await listAIModels({ page, per_page: perPage, search });
+                      return {
+                        items: res.data,
+                        total: res.meta.total,
+                        page: res.meta.current_page,
+                        per_page: res.meta.per_page,
+                        total_pages: res.meta.last_page,
+                      };
+                    }}
+                    resolveOption={async (val) => {
+                      try {
+                        const m = await getAIModel(val);
+                        if (!m) return { value: val, label: val };
+                        return {
+                          value: m.model_id,
+                          label: m.name,
+                          description: `${m.context_window >= 1000 ? Math.round(m.context_window / 1000) + "k" : m.context_window} ctx • ${m.capabilities.join(", ")}`,
+                          badge: m.provider,
+                        };
+                      } catch {
+                        return { value: val, label: val };
+                      }
+                    }}
+                    getOptionValue={(m: any) => m.model_id}
+                    getOptionLabel={(m: any) => m.name}
+                    getOptionDescription={(m: any) =>
+                      m.context_window
+                        ? `${m.context_window >= 1000 ? Math.round(m.context_window / 1000) + "k" : m.context_window} ctx • ${m.capabilities?.join(", ") ?? ""}`
+                        : undefined
+                    }
+                    getOptionBadge={(m: any) => m.provider}
+                    pageSize={10}
+                    size="default"
+                  />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="max_tokens">Max Tokens Per Execution</Label>
+                  <Label htmlFor="max_tokens">
+                    {t("settings.max_tokens", "Max Tokens Per Execution")}
+                  </Label>
                   <Input
                     id="max_tokens"
                     type="number"
@@ -206,9 +302,14 @@ export default function SettingsPage() {
 
               <div className="flex items-center justify-between rounded-lg border border-border p-3.5">
                 <div>
-                  <p className="text-sm font-medium">Immutable Audit Logging</p>
+                  <p className="text-sm font-medium">
+                    {t("settings.audit_logging", "Immutable Audit Logging")}
+                  </p>
                   <p className="text-xs text-muted-foreground">
-                    Record all create, update, delete, and restore operations
+                    {t(
+                      "settings.audit_desc",
+                      "Record all create, update, delete, and restore operations"
+                    )}
                   </p>
                 </div>
                 <Switch
@@ -223,15 +324,22 @@ export default function SettingsPage() {
         <TabsContent value="notifications">
           <Card>
             <CardHeader>
-              <CardTitle>Alert Channels</CardTitle>
-              <CardDescription>Control how execution failures and quota alerts are delivered</CardDescription>
+              <CardTitle>{t("settings.alert_channels", "Alert Channels")}</CardTitle>
+              <CardDescription>
+                {t(
+                  "settings.alert_desc",
+                  "Control how execution failures and quota alerts are delivered"
+                )}
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between rounded-lg border border-border p-3.5">
                 <div>
-                  <p className="text-sm font-medium">Email Notifications</p>
+                  <p className="text-sm font-medium">
+                    {t("settings.email_notifications", "Email Notifications")}
+                  </p>
                   <p className="text-xs text-muted-foreground">
-                    Send summary alerts to workspace admins
+                    {t("settings.email_desc", "Send summary alerts to workspace admins")}
                   </p>
                 </div>
                 <Switch
@@ -241,9 +349,14 @@ export default function SettingsPage() {
               </div>
               <div className="flex items-center justify-between rounded-lg border border-border p-3.5">
                 <div>
-                  <p className="text-sm font-medium">Webhook Alerts</p>
+                  <p className="text-sm font-medium">
+                    {t("settings.webhook_alerts", "Webhook Alerts")}
+                  </p>
                   <p className="text-xs text-muted-foreground">
-                    Emit signed JSON events on failed agent executions
+                    {t(
+                      "settings.webhook_desc",
+                      "Emit signed JSON events on failed agent executions"
+                    )}
                   </p>
                 </div>
                 <Switch

@@ -16,8 +16,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggleIcon } from "@/components/theme-toggle-icon";
 import { DashboardThemeDefault } from "@/components/dashboard/dashboard-theme-default";
 import { LogoIcon } from "@/components/shared/logo";
+import { useI18n } from "@/context/i18n-context";
 
 function ResetPasswordForm() {
+  const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -71,7 +73,7 @@ function ResetPasswordForm() {
     e.preventDefault();
 
     if (password !== passwordConfirmation) {
-      toast.error("Passwords do not match");
+      toast.error(t("auth.passwords_dont_match", "Passwords do not match"));
       return;
     }
 
@@ -83,7 +85,7 @@ function ResetPasswordForm() {
         password_confirmation: passwordConfirmation,
       });
 
-      toast.success("Password reset successfully. Please sign in.");
+      toast.success(t("auth.password_reset_success", "Password reset successfully. Please sign in."));
       router.replace("/login");
     } catch (err) {
       toast.error(errorMessage(err, "Could not reset password. The link may have expired."));
@@ -101,9 +103,9 @@ function ResetPasswordForm() {
           <div className="mx-auto flex size-12 items-center justify-center">
             <LogoIcon size={44} />
           </div>
-          <CardTitle className="text-xl">Set new password</CardTitle>
+          <CardTitle className="text-xl">{t("auth.set_new_password", "Set new password")}</CardTitle>
           <CardDescription>
-            {userEmail ? `Updating password for ${userEmail}` : "Choose a new secure password for your account"}
+            {userEmail ? `Updating password for ${userEmail}` : t("auth.choose_new_password", "Choose a new secure password for your account")}
           </CardDescription>
         </CardHeader>
 
@@ -112,7 +114,7 @@ function ResetPasswordForm() {
             <Skeleton className="h-4 w-3/4 mx-auto" />
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
-            <p className="text-xs text-muted-foreground pt-2">Verifying reset link…</p>
+            <p className="text-xs text-muted-foreground pt-2">{t("auth.verifying_reset_link", "Verifying reset link…")}</p>
           </CardContent>
         ) : status === "invalid" ? (
           <CardContent className="space-y-4">
@@ -120,7 +122,7 @@ function ResetPasswordForm() {
               <AlertTriangle className="size-5 shrink-0 text-destructive mt-0.5" />
               <div className="flex-1 min-w-0">
                 <h4 className="text-sm font-semibold leading-tight text-destructive">
-                  Invalid or expired link
+                  {t("auth.invalid_or_expired_link", "Invalid or expired link")}
                 </h4>
                 <p className="mt-1 text-xs text-destructive/90 leading-relaxed">
                   {errorMsg || "The password reset link is invalid or has already been used."}
@@ -129,7 +131,7 @@ function ResetPasswordForm() {
             </div>
 
             <Button asChild className="w-full" variant="default">
-              <Link href="/forgot-password">Request New Link</Link>
+              <Link href="/forgot-password">{t("auth.request_new_link", "Request New Link")}</Link>
             </Button>
 
             <div className="pt-2 text-center">
@@ -138,7 +140,7 @@ function ResetPasswordForm() {
                 className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 <ArrowLeft className="size-3.5" />
-                Back to sign in
+                {t("auth.back_to_sign_in", "Back to sign in")}
               </Link>
             </div>
           </CardContent>
@@ -146,7 +148,7 @@ function ResetPasswordForm() {
           <form onSubmit={(e) => void handleSubmit(e)}>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="password">New Password</Label>
+                <Label htmlFor="password">{t("auth.new_password", "New Password")}</Label>
                 <div className="relative">
                   <Lock className="absolute start-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
                   <Input
@@ -164,7 +166,7 @@ function ResetPasswordForm() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="password_confirmation">Confirm New Password</Label>
+                <Label htmlFor="password_confirmation">{t("auth.confirm_new_password", "Confirm New Password")}</Label>
                 <div className="relative">
                   <Lock className="absolute start-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
                   <Input
@@ -189,7 +191,7 @@ function ResetPasswordForm() {
                 loading={loading}
                 disabled={loading}
               >
-                <span>Update Password</span>
+                <span>{t("auth.update_password", "Update Password")}</span>
                 <ArrowRight className="size-4" />
               </Button>
 
@@ -199,7 +201,7 @@ function ResetPasswordForm() {
                   className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <ArrowLeft className="size-3.5" />
-                  Back to sign in
+                  {t("auth.back_to_sign_in", "Back to sign in")}
                 </Link>
               </div>
             </CardFooter>

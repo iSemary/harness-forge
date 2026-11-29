@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/table-filters";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/context/auth-context";
+import { useI18n } from "@/context/i18n-context";
 import { errorMessage, validationErrors } from "@/lib/error-copy";
 import type { PaginationMeta, TableParams } from "@/lib/resources";
 import {
@@ -40,6 +41,7 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
   config: SimpleCRUDConfig<T>;
 }) {
   const { hasPermission } = useAuth();
+  const { t } = useI18n();
   const serverSide = config.serverSide ?? true;
   const trashEnabled = config.restoreFn != null;
 
@@ -212,7 +214,7 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
   const handleDeleteConfirm = async () => {
     if (!deleteTarget || !config.deleteFn) return;
     await config.deleteFn(deleteTarget.uuid);
-    toast.success("Moved to Deleted");
+    toast.success(t("common.record_deleted", "Moved to Deleted"));
     await load();
   };
 
@@ -221,19 +223,19 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
       if (!config.restoreFn) return;
       try {
         await config.restoreFn(row.uuid);
-        toast.success("Record restored");
+        toast.success(t("common.record_restored", "Record restored"));
         await load();
       } catch (err) {
         toast.error(errorMessage(err, "Failed to restore record"));
       }
     },
-    [config, load]
+    [config, load, t]
   );
 
   const handleForceDeleteConfirm = async () => {
     if (!forceDeleteTarget || !config.forceDeleteFn) return;
     await config.forceDeleteFn(forceDeleteTarget.uuid);
-    toast.success("Record permanently deleted");
+    toast.success(t("common.record_permanently_deleted", "Record permanently deleted"));
     await load();
   };
 
@@ -242,7 +244,9 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
     setBulkBusy(true);
     try {
       await config.bulkDeleteFn(selectedIds);
-      toast.success(`Deleted ${selectedIds.length} record(s)`);
+      toast.success(
+        `${t("common.delete", "Deleted")} ${selectedIds.length} ${t("common.selected_records", "record(s)")}`
+      );
       setSelectedIds([]);
       await load();
     } catch (err) {
@@ -338,14 +342,14 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            aria-label="Edit"
+                            aria-label={t("common.edit", "Edit")}
                             onClick={() => openEdit(item)}
                           >
                             <Pencil className="size-3.5" />
                           </Button>
                         }
                       />
-                      <TooltipContent>Edit</TooltipContent>
+                      <TooltipContent>{t("common.edit", "Edit")}</TooltipContent>
                     </Tooltip>
                   ) : null}
                   {canDelete ? (
@@ -356,7 +360,7 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            aria-label="Delete"
+                            aria-label={t("common.delete", "Delete")}
                             className="text-destructive hover:text-destructive"
                             onClick={() => setDeleteTarget(item)}
                           >
@@ -364,7 +368,7 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
                           </Button>
                         }
                       />
-                      <TooltipContent>Delete</TooltipContent>
+                      <TooltipContent>{t("common.delete", "Delete")}</TooltipContent>
                     </Tooltip>
                   ) : null}
                 </>
@@ -378,14 +382,14 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            aria-label="Restore"
+                            aria-label={t("common.restore", "Restore")}
                             onClick={() => void handleRestore(item)}
                           >
                             <RotateCcw className="size-3.5" />
                           </Button>
                         }
                       />
-                      <TooltipContent>Restore</TooltipContent>
+                      <TooltipContent>{t("common.restore", "Restore")}</TooltipContent>
                     </Tooltip>
                   ) : null}
                   {canForceDelete ? (
@@ -396,7 +400,7 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            aria-label="Delete permanently"
+                            aria-label={t("common.delete_permanently", "Delete permanently")}
                             className="text-destructive hover:text-destructive"
                             onClick={() => setForceDeleteTarget(item)}
                           >
@@ -404,7 +408,7 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
                           </Button>
                         }
                       />
-                      <TooltipContent>Delete permanently</TooltipContent>
+                      <TooltipContent>{t("common.delete_permanently", "Delete permanently")}</TooltipContent>
                     </Tooltip>
                   ) : null}
                 </>
@@ -423,6 +427,7 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
     canForceDelete,
     openEdit,
     handleRestore,
+    t,
   ]);
 
   const activeFilterChips = useMemo(() => {
@@ -482,7 +487,7 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
       {canImport ? (
         <Button type="button" variant="outline" size="action" onClick={() => setImportOpen(true)}>
           <FileUp />
-          Import
+          {t("common.import", "Import")}
         </Button>
       ) : null}
       {trashEnabled ? (
@@ -497,13 +502,18 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
           }}
         >
           <RotateCcw />
-          {showDeleted ? "Back to list" : "Deleted"}
+          {showDeleted ? t("common.back", "Back to list") : t("common.delete", "Deleted")}
         </Button>
       ) : null}
       {!showDeleted && canCreate ? (
         <Button type="button" size="action" onClick={openCreate}>
           <Plus />
-          {config.createLabel}
+          {config.createLabel
+            ? t(
+                `common.new_${config.persistenceKey.endsWith("s") ? config.persistenceKey.slice(0, -1) : config.persistenceKey}`,
+                config.createLabel
+              )
+            : t("common.create", "Create")}
         </Button>
       ) : null}
     </>
@@ -513,12 +523,12 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
     <details className="relative">
       <summary className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-border/70 bg-background px-3 text-sm hover:bg-muted">
         <Bookmark className="size-4" />
-        Views
+        {t("common.views", "Views")}
       </summary>
       <div className="absolute end-0 z-50 mt-1 w-72 rounded-md border border-border/70 bg-popover p-2 shadow-md">
         <div className="max-h-56 space-y-1 overflow-y-auto">
           {savedViews.length === 0 ? (
-            <p className="px-2 py-1.5 text-sm text-muted-foreground">No saved views yet</p>
+            <p className="px-2 py-1.5 text-sm text-muted-foreground">{t("common.no_saved_views", "No saved views yet")}</p>
           ) : (
             savedViews.map((view) => (
               <div key={view.id} className="flex items-center gap-1">
@@ -533,7 +543,7 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Delete view"
+                  aria-label={t("common.delete", "Delete")}
                   onClick={() => deleteView(view.id)}
                 >
                   <X className="size-4" />
@@ -546,8 +556,8 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
           <Input
             value={viewName}
             onChange={(e) => setViewName(e.target.value)}
-            placeholder="View name"
-            aria-label="View name"
+            placeholder={t("common.view_name", "View name")}
+            aria-label={t("common.view_name", "View name")}
             size="action"
             className="flex-1"
           />
@@ -559,7 +569,7 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
             onClick={saveCurrentView}
           >
             <BookmarkPlus />
-            Save
+            {t("common.save", "Save")}
           </Button>
         </div>
       </div>
@@ -574,8 +584,8 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
       <div className="space-y-4">
         <PageHeader
           icon={config.icon}
-          title={config.title}
-          subtitle={config.subtitle}
+          title={t(`nav.${config.persistenceKey}`, config.title)}
+          subtitle={t(`${config.persistenceKey}.subtitle`, config.subtitle)}
           actions={headerActions}
         />
 
@@ -640,7 +650,7 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
                   onClick={clearFilters}
                   className="text-xs text-muted-foreground hover:text-foreground"
                 >
-                  Clear Filters
+                  {t("common.clear_filters", "Clear Filters")}
                 </Button>
               </div>
             ) : undefined
@@ -652,7 +662,7 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
             !showDeleted && canCreate ? (
               <Button type="button" size="action" onClick={openCreate}>
                 <Plus />
-                {config.createLabel}
+                {config.createLabel ?? t("common.create", "Create")}
               </Button>
             ) : undefined
           }
@@ -671,9 +681,12 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
           onOpenChange={(open) => {
             if (!open) setDeleteTarget(null);
           }}
-          title={`Delete ${config.title}`}
-          description="Are you sure you want to move this record to Deleted? You can restore it later."
-          confirmText="Delete"
+          title={`${t("common.delete", "Delete")} ${t(`nav.${config.persistenceKey}`, config.title)}`}
+          description={t(
+            "common.delete_confirm_desc",
+            "Are you sure you want to move this record to Deleted? You can restore it later."
+          )}
+          confirmText={t("common.delete", "Delete")}
           onConfirm={handleDeleteConfirm}
         />
 
@@ -682,18 +695,21 @@ export function SimpleCRUDPage<T extends { uuid: string }>({
           onOpenChange={(open) => {
             if (!open) setForceDeleteTarget(null);
           }}
-          title="Permanently delete record"
-          description="This action cannot be undone. This record will be permanently removed."
-          confirmText="Delete permanently"
+          title={t("common.permanently_delete_record", "Permanently delete record")}
+          description={t(
+            "common.permanently_delete_desc",
+            "This action cannot be undone. This record will be permanently removed."
+          )}
+          confirmText={t("common.delete_permanently", "Delete permanently")}
           onConfirm={handleForceDeleteConfirm}
         />
 
         <ConfirmDialog
           open={bulkDeleteConfirmOpen}
           onOpenChange={setBulkDeleteConfirmOpen}
-          title={`Delete ${selectedIds.length} selected record(s)`}
-          description="Selected records will be moved to Deleted."
-          confirmText="Delete Selected"
+          title={`${t("common.delete", "Delete")} ${selectedIds.length} ${t("common.selected_records", "selected record(s)")}`}
+          description={t("common.bulk_delete_desc", "Selected records will be moved to Deleted.")}
+          confirmText={t("common.delete_selected", "Delete Selected")}
           loading={bulkBusy}
           onConfirm={handleBulkDeleteConfirm}
         />

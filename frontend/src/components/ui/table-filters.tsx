@@ -4,6 +4,7 @@ import * as React from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/context/i18n-context";
 
 type TableFiltersContextValue = {
   open: boolean;
@@ -61,7 +62,9 @@ export function TableFilters({
 
 export function TableFiltersTrigger() {
   const { open, toggle, available, activeCount, triggerId, panelId } = useTableFilters();
+  const { t } = useI18n();
   if (!available) return null;
+  const filterLabel = t("common.filter", "Filters");
   return (
     <Button
       type="button"
@@ -74,7 +77,7 @@ export function TableFiltersTrigger() {
       onClick={toggle}
     >
       <SlidersHorizontal />
-      <span>{activeCount > 0 ? `Filters (${activeCount})` : "Filters"}</span>
+      <span>{activeCount > 0 ? `${filterLabel} (${activeCount})` : filterLabel}</span>
     </Button>
   );
 }

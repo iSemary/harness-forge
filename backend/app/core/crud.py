@@ -8,34 +8,76 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.query import TableListParams
 from app.modules.audit.models import ActivityLog
+from app.security.tenant_context import current_request_meta
 
 ModelT = TypeVar("ModelT")
+
+REDACTED_KEYS = {
+    "password",
+    "hashed_password",
+    "token",
+    "refresh_token",
+    "secret",
+    "client_secret",
+    "api_key",
+    "byok_key",
+    "x-llm-api-key",
+    "llm_key",
+}
+
+
+def _redact_dict(data: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not data or not isinstance(data, dict):
+        return data
+    redacted = {}
+    for k, v in data.items():
+        if any(rk in k.lower() for rk in REDACTED_KEYS):
+            redacted[k] = "********"
+        elif isinstance(v, dict):
+            redacted[k] = _redact_dict(v)
+        else:
+            redacted[k] = v
+    return redacted
 
 
 async def record_activity(
     db: AsyncSession,
     *,
-    tenant_id: uuid.UUID | None,
-    actor_id: uuid.UUID | None,
+    tenant_id: uuid.UUID | None = None,
+    actor_id: uuid.UUID | None = None,
     actor_email: str,
     auditable_type: str,
     auditable_id: uuid.UUID | str,
     event: str,
+    actor_name: str | None = None,
     old_values: dict[str, Any] | None = None,
     new_values: dict[str, Any] | None = None,
-) -> None:
+    ip_address: str | None = None,
+    user_agent: str | None = None,
+    url: str | None = None,
+) -> ActivityLog:
+    req_meta = current_request_meta.get() or {}
+    resolved_ip = ip_address or req_meta.get("ip_address")
+    resolved_ua = user_agent or req_meta.get("user_agent")
+    resolved_url = url or req_meta.get("url")
+
     log = ActivityLog(
         tenant_id=tenant_id,
         actor_id=actor_id,
+        actor_name=actor_name,
         actor_email=actor_email,
         auditable_type=auditable_type,
         auditable_id=str(auditable_id),
         event=event,
-        old_values=old_values,
-        new_values=new_values,
+        old_values=_redact_dict(old_values),
+        new_values=_redact_dict(new_values),
+        ip_address=resolved_ip,
+        user_agent=resolved_ua,
+        url=resolved_url,
     )
     db.add(log)
     await db.flush()
+    return log
 
 
 class BaseCrudRepository(Generic[ModelT]):

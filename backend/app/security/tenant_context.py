@@ -4,9 +4,10 @@ from contextvars import ContextVar
 
 from app.core.config import settings
 
-# Thread-safe context variables for current request's tenant
+# Thread-safe context variables for current request's tenant and request metadata
 current_tenant_slug: ContextVar[str | None] = ContextVar("current_tenant_slug", default=None)
 current_tenant_id: ContextVar[uuid.UUID | None] = ContextVar("current_tenant_id", default=None)
+current_request_meta: ContextVar[dict[str, str | None] | None] = ContextVar("current_request_meta", default=None)
 
 # Subdomain validation regex: alphanumeric with optional hyphens (RFC 1123)
 SUBDOMAIN_REGEX = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", re.IGNORECASE)
@@ -23,6 +24,7 @@ RESERVED_SUBDOMAINS = {
     "static",
     "assets",
     "auth",
+    "landlord",
 }
 
 
@@ -63,3 +65,15 @@ def extract_subdomain_from_host(host: str | None, root_domain: str = settings.RO
             return subdomain
 
     return None
+
+
+def is_landlord_host(host: str | None, root_domain: str = settings.ROOT_DOMAIN) -> bool:
+    """
+    Check if the host header corresponds to the landlord platform owner dashboard.
+    Matches landlord.<root_domain> or landlord.localhost.
+    """
+    if not host:
+        return False
+    clean_host = host.split(":")[0].strip().lower()
+    return clean_host == f"landlord.{root_domain.lower()}" or clean_host == "landlord.localhost"
+

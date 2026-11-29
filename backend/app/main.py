@@ -11,14 +11,30 @@ from app.api.v1.router import api_v1_router
 from app.core.config import settings
 from app.core.response import api_error
 from app.security.tenant_context import (
+    current_request_meta,
     current_tenant_slug,
     extract_subdomain_from_host,
+    is_landlord_host,
 )
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    try:
+        from app.core.database import UtilitiesSessionLocal
+        from app.modules.localization.service import LocalizationService
+        from app.modules.models.service import AIModelService
+        async with UtilitiesSessionLocal() as session:
+            await LocalizationService.ensure_seeded(session)
+            await AIModelService.ensure_default_models_seeded(session)
+    except Exception:
+        pass
     yield
+    try:
+        from app.workers.tasks import close_redis_pool
+        await close_redis_pool()
+    except Exception:
+        pass
 
 
 app = FastAPI(
@@ -89,14 +105,38 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 @app.middleware("http")
 async def tenant_context_middleware(request: Request, call_next):
     host = request.headers.get("host") or request.headers.get("x-forwarded-host")
-    slug = (
-        extract_subdomain_from_host(host)
-        or request.headers.get("x-tenant-slug")
-        or request.cookies.get("hf_tenant_slug")
-    )
+    if is_landlord_host(host):
+        slug = None
+    else:
+        slug = (
+            extract_subdomain_from_host(host)
+            or request.headers.get("x-tenant-slug")
+            or request.cookies.get("hf_tenant_slug")
+        )
+
+    # Extract request metadata for activity logging
+    client_ip = None
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        client_ip = xff.split(",")[0].strip()
+    elif request.headers.get("x-real-ip"):
+        client_ip = request.headers.get("x-real-ip", "").strip()
+    elif request.client:
+        client_ip = request.client.host
+
+    user_agent = request.headers.get("user-agent")
+    request_url = str(request.url)
+
+    req_meta = {
+        "ip_address": client_ip,
+        "user_agent": user_agent,
+        "url": request_url,
+    }
 
     token = current_tenant_slug.set(slug)
+    meta_token = current_request_meta.set(req_meta)
     request.state.tenant_slug = slug
+    request.state.request_meta = req_meta
 
     try:
         response = await call_next(request)
@@ -104,6 +144,7 @@ async def tenant_context_middleware(request: Request, call_next):
             response.headers["X-Tenant-Slug"] = slug
         return response
     finally:
+        current_request_meta.reset(meta_token)
         current_tenant_slug.reset(token)
 
 

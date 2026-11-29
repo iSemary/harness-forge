@@ -1,2 +1,2 @@
-// Executions feature template placeholder
-export {};
+export { executionsApi } from "@/lib/resources";
+export type { ExecutionRow } from "@/lib/resources";

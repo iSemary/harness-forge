@@ -29,19 +29,23 @@ function shouldSkipLoginRedirect(): boolean {
   return shouldSkip;
 }
 
+import { isLandlordHost } from "@/lib/tenant";
+
 function resolveTenantSlugFromLocation(): string | null {
   if (typeof window === "undefined") return null;
   const host = window.location.hostname.toLowerCase();
+  if (isLandlordHost(host)) return null;
+
   const rootDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "harness-forge.test").toLowerCase();
   if (host.endsWith(`.${rootDomain}`)) {
     const sub = host.slice(0, -(`.${rootDomain}`.length));
-    if (sub && !sub.includes(".") && !["www", "api", "apis", "admin", "app"].includes(sub)) {
+    if (sub && !sub.includes(".") && !["www", "api", "apis", "admin", "app", "landlord"].includes(sub)) {
       return sub;
     }
   }
   if (host.endsWith(".localhost")) {
     const sub = host.slice(0, -".localhost".length);
-    if (sub && !sub.includes(".")) return sub;
+    if (sub && !sub.includes(".") && sub !== "landlord") return sub;
   }
   const stored = window.localStorage.getItem("hf_tenant_slug");
   if (stored) return stored;
@@ -99,6 +103,9 @@ api.interceptors.request.use((config) => {
   const slug = resolveTenantSlugFromLocation();
   if (slug && !config.headers.get("X-Tenant-Slug")) {
     config.headers.set("X-Tenant-Slug", slug);
+  }
+  if (typeof FormData !== "undefined" && config.data instanceof FormData) {
+    config.headers.delete("Content-Type");
   }
   return config;
 });

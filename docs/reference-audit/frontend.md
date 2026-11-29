@@ -1,6 +1,4 @@
-# Reference Frontend Audit (`saas-dashboard/tenant-frontend`)
-
-Source repository: `/home/abdelrahman/me/personal-projects/saas/saas-dashboard/tenant-frontend` (read-only).
+# Reference Frontend Audit
 
 ---
 

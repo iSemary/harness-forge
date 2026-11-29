@@ -1,12 +1,9 @@
 # Visual & Structural Parity Verification Report
 
-Measured in Chromium via Playwright at `1920x1080`, `1440x900`, `768x1024`, and `375x812` in both Light and Dark mode against `http://demo.harness-forge.test:8085` (TARGET) and compared against `saas-dashboard/tenant-frontend` (REFERENCE, derived from its source tokens/components; `http://demo.saas.test/dashboard/` returned HTTP 200 without HarnessForge-equivalent tenant session).
-
----
 
 ## 1. Measured Computed-Style Parity (`1440x900`, Light Mode)
 
-| Metric | Reference (`saas-dashboard/tenant-frontend` source) | Target (`demo.harness-forge.test:8085` measured) | Status |
+| Metric | Reference | Target (`demo.harness-forge.test:8085` measured) | Status |
 | :--- | :--- | :--- | :--- |
 | Sidebar Width (expanded) | `256px` (`16rem` in `ui/sidebar.tsx`) | `256px` | Match |
 | Header Height | `56px` (`h-14` in `dashboard/layout.tsx`) | `56px` | Match |

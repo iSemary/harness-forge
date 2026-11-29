@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useI18n } from "@/context/i18n-context";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -29,12 +30,15 @@ export function ConfirmDialog({
   title,
   description,
   onConfirm,
-  confirmText = "Confirm",
-  cancelText = "Cancel",
+  confirmText,
+  cancelText,
   loading: externalLoading,
 }: ConfirmDialogProps) {
+  const { t } = useI18n();
   const [internalLoading, setInternalLoading] = React.useState(false);
   const loading = externalLoading ?? internalLoading;
+  const resolvedConfirm = confirmText ?? t("common.confirm", "Confirm");
+  const resolvedCancel = cancelText ?? t("common.cancel", "Cancel");
 
   const handleConfirm = async () => {
     try {
@@ -62,9 +66,9 @@ export function ConfirmDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={loading}>{cancelText}</AlertDialogCancel>
+          <AlertDialogCancel disabled={loading}>{resolvedCancel}</AlertDialogCancel>
           <AlertDialogAction onClick={handleConfirm} loading={loading} disabled={loading}>
-            {confirmText}
+            {resolvedConfirm}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

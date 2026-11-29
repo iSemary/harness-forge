@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ElementType, ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
+import { useI18n } from "@/context/i18n-context";
 import { cn } from "@/lib/utils";
 
 export interface BreadcrumbItem {
@@ -27,7 +28,11 @@ function humanizeSlug(slug: string): string {
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-function deriveBreadcrumbs(pathname: string | null, title: ReactNode): BreadcrumbItem[] {
+function deriveBreadcrumbs(
+  pathname: string | null,
+  title: ReactNode,
+  t: (key: string, fallback?: string) => string
+): BreadcrumbItem[] {
   if (!pathname || pathname === "/dashboard" || pathname === "/dashboard/") {
     return [];
   }
@@ -38,7 +43,7 @@ function deriveBreadcrumbs(pathname: string | null, title: ReactNode): Breadcrum
   const lastSegment = nonDash[nonDash.length - 1];
   const titleString = typeof title === "string" ? title : undefined;
   return [
-    { label: "Dashboard", href: "/dashboard" },
+    { label: t("nav.dashboard", "Dashboard"), href: "/dashboard" },
     { label: titleString || humanizeSlug(lastSegment) },
   ];
 }
@@ -53,7 +58,8 @@ export function PageHeader({
   className,
 }: PageHeaderProps) {
   const pathname = usePathname();
-  const crumbs = breadcrumbs ?? deriveBreadcrumbs(pathname, title);
+  const { t } = useI18n();
+  const crumbs = breadcrumbs ?? deriveBreadcrumbs(pathname, title, t);
 
   return (
     <div className={cn("space-y-4", className)}>
@@ -63,7 +69,7 @@ export function PageHeader({
             const isLast = idx === crumbs.length - 1;
             return (
               <span key={`${crumb.label}-${idx}`} className="flex items-center gap-1.5">
-                {idx > 0 && <ChevronRight className="size-3 text-muted-foreground/60 shrink-0" />}
+                {idx > 0 && <ChevronRight className="size-3 text-muted-foreground/60 shrink-0 rtl:rotate-180" />}
                 {crumb.href && !isLast ? (
                   <Link
                     href={crumb.href}

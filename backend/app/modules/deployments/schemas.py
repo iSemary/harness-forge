@@ -1,3 +1,0 @@
-"""
-Deployments schemas template placeholder.
-"""

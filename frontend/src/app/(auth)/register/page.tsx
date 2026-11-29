@@ -16,6 +16,8 @@ import { DashboardThemeDefault } from "@/components/dashboard/dashboard-theme-de
 import { getTenantRedirectUrl } from "@/lib/tenant";
 import { AuthVisualHero } from "@/components/auth/auth-visual-hero";
 import { SocialAuthButtons } from "@/components/auth/social-auth-buttons";
+import { useI18n } from "@/context/i18n-context";
+import { LanguageSwitcher } from "@/components/language-switcher";
 
 function cleanAlphanumeric(text: string): string {
   return text.replace(/[^a-zA-Z0-9]/g, "").slice(0, 40);
@@ -23,6 +25,7 @@ function cleanAlphanumeric(text: string): string {
 
 function RegisterForm() {
   const router = useRouter();
+  const { t } = useI18n();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -53,20 +56,20 @@ function RegisterForm() {
     const cleanSlug = workspaceSlug.trim() || cleanTenant.toLowerCase();
 
     if (!cleanTenant) {
-      toast.error("Tenant name is required.");
+      toast.error(t("auth.tenant_name_required", "Tenant name is required."));
       return;
     }
     if (!/^[a-zA-Z0-9]+$/.test(cleanTenant)) {
-      toast.error("Tenant name must contain only English letters and numbers.");
+      toast.error(t("auth.tenant_name_invalid", "Tenant name must contain only English letters and numbers."));
       return;
     }
     if (!/^[a-zA-Z0-9]+$/.test(cleanSlug)) {
-      toast.error("Tenant subdomain must contain only English letters and numbers.");
+      toast.error(t("auth.subdomain_invalid", "Tenant subdomain must contain only English letters and numbers."));
       return;
     }
 
     if (password !== passwordConfirmation) {
-      toast.error("Passwords do not match");
+      toast.error(t("auth.passwords_dont_match", "Passwords do not match"));
       return;
     }
 
@@ -85,7 +88,7 @@ function RegisterForm() {
         window.localStorage.setItem("hf_tenant_slug", slugToStore);
       }
 
-      toast.success("Workspace created! Welcome to HarnessForge.");
+      toast.success(t("auth.workspace_created", "Workspace created! Welcome to HarnessForge."));
       const redirectUrl = getTenantRedirectUrl(slugToStore, "/dashboard");
       if (typeof window !== "undefined") {
         window.location.assign(redirectUrl);
@@ -115,32 +118,20 @@ function RegisterForm() {
 
         {/* Right Column: Auth Form Pane */}
         <div className="relative flex flex-col justify-between p-6 sm:p-10 lg:p-12 bg-background">
-          {/* Top-Right Playful AI Flight Beacon & Trail */}
-          <div className="absolute top-6 end-6 pointer-events-none text-primary/60" aria-hidden="true">
-            <svg className="size-20" viewBox="0 0 90 60" fill="none">
-              <path
-                d="M 5 50 C 30 15, 60 15, 80 25"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeDasharray="3 3"
-                className="opacity-50"
-              />
-              <path
-                d="M 78 20 L 88 23 L 82 30 L 78 20 Z"
-                fill="currentColor"
-                className="text-primary"
-              />
-            </svg>
+          {/* Top-Right Playful AI Flight Beacon & Controls */}
+          <div className="absolute top-6 end-6 flex items-center gap-2 z-10">
+            <LanguageSwitcher />
+            <ThemeToggleIcon />
           </div>
 
-          <div className="space-y-6">
+          <div className="space-y-6 pt-2">
             {/* Header: Welcome & Subtitle */}
             <div className="space-y-1">
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-primary">
-                Create Account
+                {t("auth.create_account", "Create Account")}
               </h1>
               <p className="text-sm font-medium text-muted-foreground">
-                Sign up with Email
+                {t("auth.sign_up_with_email", "Sign up with Email")}
               </p>
             </div>
 
@@ -148,7 +139,7 @@ function RegisterForm() {
             <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
               {/* Full Name */}
               <div className="space-y-1.5">
-                <Label htmlFor="fullName">Full Name</Label>
+                <Label htmlFor="fullName">{t("auth.full_name", "Full Name")}</Label>
                 <div className="relative">
                   <User className="absolute start-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
                   <Input
@@ -167,7 +158,7 @@ function RegisterForm() {
 
               {/* Work Email */}
               <div className="space-y-1.5">
-                <Label htmlFor="email">Work Email</Label>
+                <Label htmlFor="email">{t("auth.work_email", "Work Email")}</Label>
                 <div className="relative">
                   <Mail className="absolute start-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
                   <Input
@@ -187,7 +178,7 @@ function RegisterForm() {
               {/* Tenant Name and Subdomain in 2 columns on sm screens */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="workspaceName">Tenant Name</Label>
+                  <Label htmlFor="workspaceName">{t("auth.tenant_name", "Tenant Name")}</Label>
                   <div className="relative">
                     <Fingerprint className="absolute start-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
                     <Input
@@ -202,12 +193,12 @@ function RegisterForm() {
                     />
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    English letters and numbers.
+                    {t("auth.english_letters_only", "English letters and numbers.")}
                   </p>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="workspaceSlug">Subdomain</Label>
+                  <Label htmlFor="workspaceSlug">{t("auth.subdomain", "Subdomain")}</Label>
                   <div className="relative">
                     <Globe className="absolute start-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
                     <Input
@@ -230,7 +221,7 @@ function RegisterForm() {
               {/* Password & Confirm Password in 2 columns on sm screens */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="password">Password</Label>
+                  <Label htmlFor="password">{t("auth.password", "Password")}</Label>
                   <div className="relative">
                     <Lock className="absolute start-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
                     <Input
@@ -248,7 +239,7 @@ function RegisterForm() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="passwordConfirmation">Confirm Password</Label>
+                  <Label htmlFor="passwordConfirmation">{t("auth.confirm_password", "Confirm Password")}</Label>
                   <div className="relative">
                     <Lock className="absolute start-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
                     <Input
@@ -275,7 +266,7 @@ function RegisterForm() {
                   loading={loading}
                   disabled={loading}
                 >
-                  CREATE ACCOUNT
+                  {t("auth.create_account", "CREATE ACCOUNT")}
                 </Button>
               </div>
             </form>
@@ -286,7 +277,7 @@ function RegisterForm() {
                 <span className="w-full border-t border-border/80" />
               </div>
               <span className="relative bg-background px-3 text-xs uppercase tracking-wider text-muted-foreground">
-                OR
+                {t("auth.or", "OR")}
               </span>
             </div>
 
@@ -297,9 +288,9 @@ function RegisterForm() {
 
             {/* Footer Login Link */}
             <div className="pt-2 text-center text-xs text-muted-foreground">
-              Already have an account?{" "}
+              {t("auth.already_have_account", "Already have an account?")}{" "}
               <Link href="/login" className="font-semibold text-foreground hover:text-primary hover:underline transition-colors">
-                Log In
+                {t("auth.sign_in", "Log In")}
               </Link>
             </div>
 
@@ -309,7 +300,7 @@ function RegisterForm() {
                 href="/"
                 className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
-                ← Back to HarnessForge
+                {t("auth.back_to_harnessforge", "← Back to HarnessForge")}
               </Link>
             </div>
           </div>

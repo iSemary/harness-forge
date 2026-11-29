@@ -1,3 +1,0 @@
-"""
-Credentials models template placeholder.
-"""

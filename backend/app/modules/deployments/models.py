@@ -1,3 +1,0 @@
-"""
-Deployments models template placeholder.
-"""

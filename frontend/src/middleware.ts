@@ -17,11 +17,18 @@ export function middleware(req: NextRequest) {
   const host = req.headers.get("host") || "";
   const cleanHost = host.split(":")[0].toLowerCase();
 
-  // Determine if incoming request is on a tenant subdomain
+  // Determine if incoming request is on landlord portal or a tenant subdomain
+  const isLandlord =
+    cleanHost === `landlord.${ROOT_DOMAIN.toLowerCase()}` ||
+    cleanHost === "landlord.localhost" ||
+    cleanHost === "landlord";
+
   let tenantSlug: string | null = null;
   const suffix = `.${ROOT_DOMAIN.toLowerCase()}`;
 
-  if (cleanHost.endsWith(suffix)) {
+  if (isLandlord) {
+    // Landlord portal mode: no tenant scoping
+  } else if (cleanHost.endsWith(suffix)) {
     const candidate = cleanHost.slice(0, -suffix.length);
     if (!candidate.includes(".") && !RESERVED_SUBDOMAINS.has(candidate)) {
       tenantSlug = candidate;
@@ -33,23 +40,25 @@ export function middleware(req: NextRequest) {
     }
   }
 
-  // If on root domain without subdomain, check hf_tenant_slug cookie
-  if (!tenantSlug) {
+  // If on root domain without subdomain and not landlord, check hf_tenant_slug cookie
+  if (!isLandlord && !tenantSlug) {
     const cookieSlug = req.cookies.get("hf_tenant_slug")?.value;
-    if (cookieSlug && /^[a-zA-Z0-9]+$/.test(cookieSlug)) {
+    if (cookieSlug && /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(cookieSlug)) {
       tenantSlug = cookieSlug;
     }
   }
 
-  // Pass tenant slug in custom header for Server Components
+  // Pass tenant slug or landlord portal flag in custom headers for Server Components
   const requestHeaders = new Headers(req.headers);
-  if (tenantSlug) {
+  if (isLandlord) {
+    requestHeaders.set("x-portal-mode", "landlord");
+  } else if (tenantSlug) {
     requestHeaders.set("x-tenant-slug", tenantSlug);
   }
 
   // Routing logic:
-  // 1. If hitting a tenant subdomain and accessing root '/', redirect or rewrite to tenant dashboard
-  if (tenantSlug && url.pathname === "/") {
+  // 1. If hitting landlord or tenant subdomain and accessing root '/', redirect/rewrite to /dashboard
+  if ((isLandlord || tenantSlug) && url.pathname === "/") {
     return NextResponse.rewrite(new URL(`/dashboard`, req.url), {
       request: {
         headers: requestHeaders,

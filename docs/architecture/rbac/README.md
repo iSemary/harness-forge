@@ -1,202 +1,232 @@
 # Role-Based Access Control (RBAC) Architecture
 
-HarnessForge implements a multi-tenant Role-Based Access Control (RBAC) and authorization architecture designed to enforce least-privilege security across tenant boundaries and platform administration.
+HarnessForge implements a high-granularity, multi-tenant Role-Based Access Control (RBAC) architecture patterned after the proven Spatie RBAC model. It enforces least-privilege security across tenant boundaries, eliminates hardcoded authorization strings, and empowers workspace administrators with custom role management and an interactive Permission Matrix.
 
 ---
 
-## 1. Core Principles
+## 1. Architectural Foundations
 
-1. **Granular Permissions Over Role Strings**: Business logic and API endpoints evaluate granular permissions (`resource:action`) rather than raw role strings.
-2. **Multi-Tenant Scoping**: Roles and permissions are evaluated in the context of the user's active tenant membership (`memberships.role`), while platform-level administration is governed by `users.is_super_admin`.
-3. **Explicit Route Guarding**: Every feature endpoint mounted under `/apis/v1/` must declare an authorization dependency (`Depends(require_permission(...))` or `Depends(require_role(...))`) unless explicitly designated with `@public_endpoint`.
-4. **Custom Overrides**: Organizations can customize individual membership capabilities using per-user grant/revoke overrides without altering the global role hierarchy.
+1. **Spatie Relational Tables**: Permissions and roles are stored in first-class relational tables (`roles`, `permissions`, `role_has_permissions`, `model_has_roles`, `model_has_permissions`) across BOTH the landlord database (`harnessforge_landlord`) and tenant databases (`harnessforge_{tenant_slug}`).
+2. **Strict Multi-Database Independence**:
+   - **No `memberships` table in any database**: In the landlord database, workspace associations are tracked via `tenant_owners` (`id`, `tenant_id`, `user_id`, `role`, `status`, `permissions_override`, timestamps, `deleted_at`). Within tenant databases, each workspace manages its team directly via `users` (`TenantUser`).
+   - **No `is_super_admin` column in `users` in any database**: The `super_admin` status is determined purely by role assignment in `model_has_roles`. The `User.is_super_admin` property dynamically checks `any(r.name == 'super_admin' for r in self.roles)` to preserve API backwards compatibility.
+3. **Dynamic Resolution**: Actor permissions are computed dynamically on each request by aggregating permissions across all active assigned roles from `model_has_roles` and unioning with any direct overrides in `model_has_permissions`.
+4. **Protected System Roles**: Core default roles (such as `super_admin` and `admin`) are marked `is_protected=True` and cannot be deleted or renamed.
+5. **Granular Route Guarding**: All API feature routes mounted under `/apis/v1/` declare explicit FastAPI authorization dependencies (`Depends(require_permission(...))` or `Depends(require_role(...))`).
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                   SPATIE RBAC ARCHITECTURE (LANDLORD & TENANT)         │
+│                                                                        │
+│   ┌───────────────┐         ┌───────────────────────────┐              │
+│   │     users     │◄───────┤      model_has_roles      │              │
+│   └───────┬───────┘         └─────────────┬─────────────┘              │
+│           │                               │                            │
+│           │                               ▼                            │
+│           │                     ┌───────────────────┐                  │
+│           │                     │       roles       │                  │
+│           │                     └─────────┬─────────┘                  │
+│           │                               │                            │
+│           ▼                               │                            │
+│   ┌───────────────────────────┐           ▼                            │
+│   │   model_has_permissions   │    ┌───────────────────────────┐       │
+│   └─────────────┬─────────────┘    │   role_has_permissions   │       │
+│                 │                  └─────────────┬─────────────┘       │
+│                 ▼                                │                     │
+│           ┌──────────────────────────────────────┴────────┐            │
+│           │                  permissions                  │            │
+│           └───────────────────────────────────────────────┘            │
+└────────────────────────────────────────────────────────────────────────┘
+```
 
 ---
 
-## 2. The 5-Role Hierarchy
+## 2. The 5 System Roles
 
-| Role | Scope | Description | Default Permissions Summary |
+| Role | Scope | Protection | Description | Default Capabilities Summary |
+| :--- | :--- | :---: | :--- | :--- |
+| **`super_admin`** | Landlord Platform | Protected | Global platform administrator (assigned `super_admin` role in Landlord `model_has_roles`). Bypasses tenant permission checks. | Unrestricted access across all landlord operations and tenant workspaces (`ALL_PERMISSIONS`). |
+| **`admin`** | Tenant Workspace | Protected | Primary workspace owner / organization administrator. | Full administrative control: manage team members, roles & permissions, agents, knowledge bases, media, and activity logs. |
+| **`developer`** | Tenant Workspace | Configurable | Builder / engineer creating and integrating AI agents. | Full CRUD on agents, knowledge base attachments, projects, execution runs, and media uploads. Cannot delete roles or manage workspace members. |
+| **`project_manager`** | Tenant Workspace | Configurable | Operational manager monitoring workflows and agent runs. | Full read access across workspace assets + permissions to trigger/cancel executions and upload media. |
+| **`reviewer`** | Tenant Workspace | Configurable | Auditor / QA / Read-only viewer (**Default role for new users**). | Strictly read-only access to agents, knowledge base documents, executions, projects, and media. Cannot mutate workspace state. |
+
+---
+
+## 3. Canonical Permissions Catalog
+
+All permissions follow the strict `resource:action` convention and are grouped into 8 canonical modules:
+
+| Module | Permission | Identifier | Description |
 | :--- | :--- | :--- | :--- |
-| **`super_admin`** | Platform | Global platform operator (`users.is_super_admin = True`). Bypasses tenant-level restrictions. | All canonical permissions (`ALL_PERMISSIONS`). |
-| **`admin`** | Tenant | Full administrative control over the workspace and tenant members. | All tenant permissions: memberships, agents, projects, executions, analytics, and workspace settings. |
-| **`developer`** | Tenant | Core builder. Builds, configures, and deploys agents and workflows. | Full CRUD on projects, agents, deployments, execution triggers, and credentials. |
-| **`project_manager`** | Tenant | Operational lead. Monitors workflows, triggers runs, and reviews analytics. | Read-only access to agents/projects + permission to trigger/cancel executions and view analytics. |
-| **`reviewer`** | Tenant | Read-only auditor or external collaborator (**Default assigned role**). | Strictly read-only access to agents, projects, and past execution logs. |
+| **Knowledge Base** | `KNOWLEDGE_BASE_READ` | `knowledge_base:read` | View knowledge base configuration, KPIs, and search queries |
+| | `KNOWLEDGE_BASE_MANAGE` | `knowledge_base:manage` | Configure embeddings, chunking, search mode, and index maintenance |
+| | `KNOWLEDGE_BASE_UPLOAD` | `knowledge_base:upload` | Attach and upload documents to agent knowledge bases |
+| | `KNOWLEDGE_BASE_DELETE` | `knowledge_base:delete` | Detach and delete indexed documents from knowledge bases |
+| **Agents** | `AGENTS_READ` | `agents:read` | View agents and configurations |
+| | `AGENTS_CREATE` | `agents:create` | Create new AI agents |
+| | `AGENTS_UPDATE` | `agents:update` | Modify agent prompts, tools, and configurations |
+| | `AGENTS_DELETE` | `agents:delete` | Delete existing agents |
+| | `AGENTS_DEPLOY` | `agents:deploy` | Deploy agents to production environments |
+| **Projects** | `PROJECTS_READ` | `projects:read` | View projects |
+| | `PROJECTS_CREATE` | `projects:create` | Create new projects |
+| | `PROJECTS_UPDATE` | `projects:update` | Edit projects |
+| | `PROJECTS_DELETE` | `projects:delete` | Delete projects |
+| **Executions** | `EXECUTIONS_READ` | `executions:read` | View execution runs and output traces |
+| | `EXECUTIONS_RUN` | `executions:run` | Trigger new execution runs |
+| | `EXECUTIONS_CANCEL` | `executions:cancel` | Cancel active execution runs |
+| **Media** | `MEDIA_READ` | `media:read` | View and preview uploaded media files |
+| | `MEDIA_UPLOAD` | `media:upload` | Upload images, documents, and media |
+| | `MEDIA_DELETE` | `media:delete` | Delete uploaded media assets |
+| **Roles & Permissions** | `ROLES_READ` | `roles:read` | View roles, permissions catalog, and permission matrix |
+| | `ROLES_MANAGE` | `roles:manage` | Create, edit, and delete custom roles and sync permissions |
+| **Users** | `USERS_READ` | `users:read` | View workspace team members and their assigned roles |
+| | `USERS_MANAGE` | `users:manage` | Invite, edit, assign roles, or deactivate team members |
+| **Activity Logs** | `ACTIVITY_LOGS_READ` | `activity_logs:read` | View immutable audit trail logs and schema diffs |
 
 ---
 
-## 3. Canonical Permissions Matrix
+## 4. Tenant Database Models & Schema
 
-All permissions follow standard `resource:action` naming.
+The RBAC tables inherit from `TenantBase` (`backend/app/modules/roles/models.py`):
 
-### Permission Definitions
+### 1. `roles` Table
+- `id` (`UUID`, Primary Key, default `uuid4`)
+- `name` (`VARCHAR(255)`, Not Null, partial unique index `WHERE deleted_at IS NULL`)
+- `guard_name` (`VARCHAR(64)`, default `'web'`, Not Null)
+- `description` (`VARCHAR(500)`, Nullable)
+- `is_protected` (`BOOLEAN`, default `False`, Not Null)
+- `created_at`, `updated_at`, `deleted_at` (`TIMESTAMPTZ`)
 
-- **Tenants**: `tenants:read`, `tenants:manage`
-- **Memberships**: `memberships:read`, `memberships:invite`, `memberships:manage`
-- **Projects**: `projects:read`, `projects:create`, `projects:update`, `projects:delete`
-- **Agents**: `agents:read`, `agents:create`, `agents:update`, `agents:delete`, `agents:deploy`
-- **Executions**: `executions:read`, `executions:run`, `executions:cancel`
-- **Analytics**: `analytics:read`
-- **Settings**: `settings:read`, `settings:manage`
+### 2. `permissions` Table
+- `id` (`UUID`, Primary Key, default `uuid4`)
+- `name` (`VARCHAR(255)`, Unique, Not Null)
+- `guard_name` (`VARCHAR(64)`, default `'web'`, Not Null)
+- `module` (`VARCHAR(128)`, Indexed, Not Null)
+- `display_name` (`VARCHAR(255)`, Nullable)
+- `description` (`VARCHAR(500)`, Nullable)
+- `created_at`, `updated_at` (`TIMESTAMPTZ`)
 
-### Role-to-Permission Mapping
+### 3. `role_has_permissions` Table (Pivot)
+- `role_id` (`UUID`, Foreign Key `roles.id` ON DELETE CASCADE, Composite PK)
+- `permission_id` (`UUID`, Foreign Key `permissions.id` ON DELETE CASCADE, Composite PK)
 
-| Permission | `super_admin` | `admin` | `developer` | `project_manager` | `reviewer` |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `tenants:read` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `tenants:manage` | ✓ | ✓ | - | - | - |
-| `memberships:read` | ✓ | ✓ | ✓ | ✓ | - |
-| `memberships:invite` | ✓ | ✓ | - | - | - |
-| `memberships:manage` | ✓ | ✓ | - | - | - |
-| `projects:read` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `projects:create` | ✓ | ✓ | ✓ | - | - |
-| `projects:update` | ✓ | ✓ | ✓ | - | - |
-| `projects:delete` | ✓ | ✓ | ✓ | - | - |
-| `agents:read` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `agents:create` | ✓ | ✓ | ✓ | - | - |
-| `agents:update` | ✓ | ✓ | ✓ | - | - |
-| `agents:delete` | ✓ | ✓ | ✓ | - | - |
-| `agents:deploy` | ✓ | ✓ | ✓ | - | - |
-| `executions:read` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `executions:run` | ✓ | ✓ | ✓ | ✓ | - |
-| `executions:cancel` | ✓ | ✓ | ✓ | ✓ | - |
-| `analytics:read` | ✓ | ✓ | ✓ | ✓ | - |
-| `settings:read` | ✓ | ✓ | ✓ | ✓ | - |
-| `settings:manage` | ✓ | ✓ | - | - | - |
+### 4. `model_has_roles` Table (Pivot)
+- `role_id` (`UUID`, Foreign Key `roles.id` ON DELETE CASCADE, Composite PK)
+- `model_type` (`VARCHAR(128)`, default `'User'`, Composite PK)
+- `model_id` (`UUID`, Indexed, Composite PK)
 
----
-
-## 4. Custom Tenant Permission Overrides
-
-Tenant administrators can fine-tune access by granting additional capabilities or revoking standard role permissions for specific members.
-
-Overrides are stored in `memberships.permissions_override` as JSON:
-
-```json
-{
-  "grant": ["agents:deploy"],
-  "revoke": ["agents:delete"]
-}
-```
-
-### Resolution Logic (`resolve_permissions`)
-
-Active actor permissions are calculated dynamically:
-
-$$\text{Effective Permissions} = (\text{Base Role Permissions} \cup \text{Grants}) \setminus \text{Revocations}$$
-
-```python
-def resolve_permissions(
-    role: RoleEnum,
-    is_super_admin: bool = False,
-    overrides: dict[str, list[str]] | None = None,
-) -> frozenset[Permission]:
-    if is_super_admin:
-        return ALL_PERMISSIONS
-
-    perms = set(ROLE_PERMISSIONS.get(role, set()))
-    if overrides:
-        for grant in overrides.get("grant", []):
-            try:
-                perms.add(Permission(grant))
-            except ValueError:
-                pass
-        for revoke in overrides.get("revoke", []):
-            try:
-                perms.discard(Permission(revoke))
-            except ValueError:
-                pass
-
-    return frozenset(perms)
-```
+### 5. `model_has_permissions` Table (Pivot)
+- `permission_id` (`UUID`, Foreign Key `permissions.id` ON DELETE CASCADE, Composite PK)
+- `model_type` (`VARCHAR(128)`, default `'User'`, Composite PK)
+- `model_id` (`UUID`, Indexed, Composite PK)
 
 ---
 
 ## 5. Backend Authorization Architecture
 
-The authorization layer lives in `backend/app/security/` and exposes modular FastAPI dependencies.
+The authorization layer lives in `backend/app/security/` and provides modular FastAPI dependencies.
 
-### Key Components
+### Dynamic Actor Resolution (`get_current_actor`)
+```python
+# 1. Platform Super Admin (Landlord)
+if user.is_super_admin:
+    return CurrentActor(
+        user=user,
+        role=RoleEnum.SUPER_ADMIN,
+        permissions=ALL_PERMISSIONS,
+        is_super_admin=True,
+    )
 
-- **`CurrentActor`** (`app/security/rbac.py`):
-  Authenticated identity context encapsulating:
-  - `user`: Authenticated `User` ORM instance.
-  - `membership`: Active `Membership` instance for the current tenant.
-  - `role`: Effective `RoleEnum`.
-  - `permissions`: Resolved `frozenset[Permission]`.
-  - `is_super_admin`: Boolean flag.
+# 2. Tenant Workspace User
+# Query user's assigned roles from model_has_roles joined with roles & role_has_permissions
+stmt = (
+    select(Role)
+    .join(ModelHasRole, ModelHasRole.role_id == Role.id)
+    .options(selectinload(Role.permissions))
+    .where(
+        ModelHasRole.model_id == user.id,
+        ModelHasRole.model_type == "User",
+        Role.deleted_at.is_(None),
+    )
+)
+user_roles = (await tenant_db.execute(stmt)).scalars().all()
+
+# Aggregate granted permissions from roles + direct user overrides
+granted_perms = set()
+for r in user_roles:
+    for p in r.permissions:
+        granted_perms.add(Permission(p.name))
+
+return CurrentActor(
+    user=user,
+    role=primary_role,
+    permissions=frozenset(granted_perms),
+    is_super_admin=False,
+)
+```
 
 ### Route Guard Patterns
-
-#### 1. Enforcing Granular Permissions (Recommended)
-
 ```python
 from fastapi import APIRouter, Depends
-from app.security.rbac import CurrentActor, require_permission
 from app.security.permissions import Permission
+from app.security.rbac import CurrentActor, require_permission
 
 router = APIRouter()
 
-@router.post("/deploy")
-async def deploy_agent(
-    agent_id: str,
-    actor: CurrentActor = Depends(require_permission(Permission.AGENTS_DEPLOY)),
+@router.post("", status_code=201)
+async def create_agent(
+    payload: AgentCreate,
+    actor: CurrentActor = Depends(require_permission(Permission.AGENTS_CREATE)),
 ):
-    return {"status": "deployed", "operator": actor.email}
-```
-
-#### 2. Enforcing Minimum Roles
-
-```python
-from app.security.rbac import CurrentActor, require_role
-from app.security.permissions import RoleEnum
-
-@router.delete("/workspace")
-async def delete_workspace(
-    actor: CurrentActor = Depends(require_role(RoleEnum.ADMIN, RoleEnum.SUPER_ADMIN)),
-):
-    return {"status": "deleted"}
-```
-
-#### 3. Public / Unauthenticated Endpoints
-
-```python
-from app.security.rbac import public_endpoint
-
-@router.get("/status")
-@public_endpoint
-async def public_service_status():
-    return {"status": "online"}
+    ...
 ```
 
 ---
 
-## 6. Database Models & Schema
+## 6. Frontend Roles & Permissions UI
 
-The RBAC state is persisted in PostgreSQL:
+Built strictly according to [`.skills/dashboard-ui/SKILL.md`](../../../.skills/dashboard-ui/SKILL.md):
 
-### `users` Table
-- `is_super_admin` (`Boolean`, default `False`): Platform-level super admin flag.
+### 1. Interactive Permission Matrix (`<PermissionMatrix />`)
+Located at [`frontend/src/components/permission-matrix.tsx`](../../../frontend/src/components/permission-matrix.tsx):
+- Tabbed navigation across all 8 modules.
+- Search input with real-time filtering across display names, identifiers, and descriptions.
+- "Select All" toggle per module category.
+- Read-only preview preset for inspecting assigned permissions on existing roles.
 
-### `memberships` Table
-- `role` (`String(50)`, default `'reviewer'`): Assigned role from `RoleEnum`.
-- `permissions_override` (`JSON`, nullable `True`): Granular `grant` and `revoke` lists.
-- Unique constraint on `(user_id, tenant_id)`.
+### 2. Roles Management Page (`/dashboard/roles`)
+Located at [`frontend/src/app/(app)/dashboard/roles/page.tsx`](../../../frontend/src/app/(app)/dashboard/roles/page.tsx):
+- 4 segmented pill KPI cards: *Total Roles*, *Custom Roles*, *Protected Roles*, *Permissions Catalog*.
+- Searchable DataTable with Name, Guard, Description, Permissions Count badge, and Row Actions (View, Edit, Delete).
+- Slide-over sheet (`RoleFormSheet`) embedding `<PermissionMatrix />` for role creation and editing.
+- Protection guard preventing deletion of system roles (`admin`).
 
-Alembic migration: `0002_rbac_roles_and_super_admin.py`.
+### 3. Team Members Page (`/dashboard/users`)
+Located at [`frontend/src/features/users/tenant-users-view.tsx`](../../../frontend/src/features/users/tenant-users-view.tsx):
+- 4 segmented pill KPI cards: *Total Members*, *Active Members*, *Admins*, *Other Roles*.
+- Member directory with Status badges and Role badges.
+- Slide-over sheet for inviting and editing members with multi-role assignment.
+
+### 4. Client Permissions Hook (`usePermissions`)
+Located at [`frontend/src/hooks/use-permissions.ts`](../../../frontend/src/hooks/use-permissions.ts):
+```ts
+const { hasPermission, hasAllPermissions, permissions } = usePermissions();
+
+if (hasPermission("agents:create")) {
+  // Render create button
+}
+```
 
 ---
 
-## 7. Testing & Quality Assurance
+## 7. Automated Testing & Verification
 
-The RBAC implementation is covered by automated unit and integration tests in `backend/tests/security/test_rbac.py`:
-
-- **Role Inheritance**: Confirms correct base permissions across all 5 roles.
-- **Permission Matrix**: Asserts HTTP 200 vs HTTP 403 on protected routes for each role.
-- **Overrides**: Verifies explicit `grant` elevates access and `revoke` denies access.
-- **Super Admin Bypass**: Confirms super admins retain access to all resources regardless of workspace role.
-
-Run the test suite:
-```bash
-docker compose exec backend pytest tests/security/test_rbac.py
-```
+1. **Pytest RBAC Suite** (`backend/tests/security/test_rbac.py`):
+   - Verifies canonical permissions across all 5 standard roles.
+   - Asserts HTTP 200 vs HTTP 403 on protected routes.
+   - Verifies super admin bypass on landlord platform.
+2. **Roles API Suite** (`backend/tests/test_roles_api.py`):
+   - Tests Role CRUD, permission sync in `role_has_permissions`, and protected role deletion guards.
+3. **End-to-End Verification** (`backend/scripts/verify_demo_and_landlord.py`):
+   - Automated end-to-end testing across `http://harness-forge.test` and `http://demo.harness-forge.test`.

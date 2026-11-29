@@ -12,6 +12,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useI18n } from "@/context/i18n-context";
 import { errorMessage } from "@/lib/error-copy";
 
 export function ImportSheet({
@@ -27,6 +28,7 @@ export function ImportSheet({
   onImport: (file: File) => Promise<{ imported: number; errors: string[] }>;
   onSuccess: () => void;
 }) {
+  const { t } = useI18n();
   const [file, setFile] = React.useState<File | null>(null);
   const [busy, setBusy] = React.useState(false);
 
@@ -36,7 +38,9 @@ export function ImportSheet({
     setBusy(true);
     try {
       const res = await onImport(file);
-      toast.success(`Imported ${res.imported} record(s)`);
+      toast.success(
+        `${t("common.import", "Imported")} ${res.imported} ${t("common.records", "record(s)")}`
+      );
       if (res.errors?.length) {
         toast.warning(`${res.errors.length} row(s) skipped`);
       }
@@ -52,22 +56,27 @@ export function ImportSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent widthPreset="sm">
+      <SheetContent widthPreset="sm" storageKey="hf_sheet_width_import">
         <form onSubmit={handleSubmit} className="flex h-full flex-col">
           <SheetHeader>
-            <SheetTitle>Import {title}</SheetTitle>
+            <SheetTitle>
+              {t("common.import", "Import")} {title}
+            </SheetTitle>
             <SheetDescription>
-              Upload a CSV file with column headers matching this resource.
+              {t(
+                "common.import_description",
+                "Upload a CSV file with column headers matching this resource."
+              )}
             </SheetDescription>
           </SheetHeader>
           <div className="flex-1 p-6 space-y-4">
             <label className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/30 p-8 text-center cursor-pointer hover:bg-muted/50 transition-colors">
               <FileUp className="size-8 text-muted-foreground" />
               <span className="text-sm font-medium">
-                {file ? file.name : "Choose a CSV file"}
+                {file ? file.name : t("common.choose_csv", "Choose a CSV file")}
               </span>
               <span className="text-xs text-muted-foreground">
-                UTF-8 CSV up to 10 MB
+                {t("common.csv_hint", "UTF-8 CSV up to 10 MB")}
               </span>
               <input
                 type="file"
@@ -79,10 +88,10 @@ export function ImportSheet({
           </div>
           <SheetFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-              Cancel
+              {t("common.cancel", "Cancel")}
             </Button>
             <Button type="submit" disabled={!file || busy} loading={busy}>
-              Import CSV
+              {t("common.import_csv", "Import CSV")}
             </Button>
           </SheetFooter>
         </form>

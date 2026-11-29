@@ -4,10 +4,10 @@ from datetime import datetime
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.database import Base, SoftDeleteMixin, TenantScopedMixin, TimestampMixin
+from app.core.database import SoftDeleteMixin, TenantBase, TenantScopedMixin, TimestampMixin
 
 
-class Execution(Base, TenantScopedMixin, TimestampMixin, SoftDeleteMixin):
+class Execution(TenantBase, TenantScopedMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "executions"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)

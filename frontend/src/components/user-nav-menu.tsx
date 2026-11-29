@@ -12,20 +12,24 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useI18n } from "@/context/i18n-context";
 
 export function UserNavMenu({
   displayName,
   email,
   role,
+  isLandlord,
   onLogout,
   variant = "header",
 }: {
   displayName?: string | null;
   email?: string | null;
   role?: string | null;
+  isLandlord?: boolean;
   onLogout: () => void;
   variant?: "header" | "sidebar";
 }) {
+  const { t } = useI18n();
   const name = displayName?.trim() || "Admin User";
   const initials = name
     .split(" ")
@@ -33,6 +37,7 @@ export function UserNavMenu({
     .join("")
     .slice(0, 2)
     .toUpperCase();
+  const roleLabel = role ? t("common.role_" + role, role.replace("_", " ")) : null;
 
   return (
     <DropdownMenu>
@@ -56,9 +61,9 @@ export function UserNavMenu({
           <div className="flex min-w-0 flex-1 items-center justify-between gap-1 group-data-[collapsible=icon]:hidden">
             <div className="truncate text-start">
               <p className="truncate text-xs font-medium text-foreground">{name}</p>
-              {role && (
+              {roleLabel && (
                 <p className="truncate text-[10px] text-muted-foreground capitalize">
-                  {role.replace("_", " ")}
+                  {roleLabel}
                 </p>
               )}
             </div>
@@ -72,27 +77,31 @@ export function UserNavMenu({
         <DropdownMenuLabel className="space-y-1">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-medium text-foreground">{name}</span>
-            {role && (
+            {roleLabel && (
               <Badge variant="secondary" className="h-auto px-1.5 py-0 text-[10px] capitalize">
-                {role.replace("_", " ")}
+                {roleLabel}
               </Badge>
             )}
           </div>
           {email && <p className="truncate text-xs font-normal text-muted-foreground">{email}</p>}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link href="/dashboard/settings" />}>
-          <Settings />
-          Workspace Settings
-        </DropdownMenuItem>
-        <DropdownMenuItem render={<Link href="/dashboard/tenants" />}>
-          <Shield />
-          Tenants & Access
-        </DropdownMenuItem>
+        {!isLandlord && (
+          <DropdownMenuItem render={<Link href="/dashboard/settings" />}>
+            <Settings />
+            {t("nav.settings", "Workspace Settings")}
+          </DropdownMenuItem>
+        )}
+        {isLandlord && (
+          <DropdownMenuItem render={<Link href="/dashboard/tenants" />}>
+            <Shield />
+            {t("nav.tenants", "Tenants Fleet")}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={onLogout}>
           <LogOut />
-          Sign out
+          {t("nav.logout", "Sign out")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

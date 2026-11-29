@@ -30,6 +30,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
 import { DateTimeCell } from "@/components/date-time-cell";
+import { useI18n } from "@/context/i18n-context";
 import { getDashboardOverview, type DashboardOverviewData } from "@/lib/resources";
 
 const VIEW_REDIRECTS: Record<string, string> = {
@@ -45,6 +46,7 @@ export function DashboardView({ tenantSlug }: { tenantSlug: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const legacyView = searchParams.get("view");
+  const { t } = useI18n();
 
   const [data, setData] = useState<DashboardOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -88,8 +90,11 @@ export function DashboardView({ tenantSlug }: { tenantSlug: string }) {
     <div className="space-y-6">
       <PageHeader
         icon={LayoutDashboard}
-        title={`${tenantSlug} Overview`}
-        subtitle="Workspace telemetry, active agents, and recent execution runs"
+        title={t("dashboard.title", `${tenantSlug} Overview`)}
+        subtitle={t(
+          "dashboard.subtitle",
+          "Workspace telemetry, active agents, and recent execution runs"
+        )}
         actions={
           <>
             <Button
@@ -100,11 +105,11 @@ export function DashboardView({ tenantSlug }: { tenantSlug: string }) {
               loading={loading}
             >
               <RefreshCw />
-              Refresh
+              {t("common.refresh", "Refresh")}
             </Button>
             <Button type="button" size="action" render={<Link href="/dashboard/projects" />}>
               <Plus />
-              New Project
+              {t("common.new_project", "New Project")}
             </Button>
           </>
         }
@@ -114,19 +119,19 @@ export function DashboardView({ tenantSlug }: { tenantSlug: string }) {
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" render={<Link href="/dashboard/projects" />}>
           <FolderGit2 className="size-3.5 text-primary" />
-          Manage Projects
+          {t("dashboard.manage_projects", "Manage Projects")}
         </Button>
         <Button type="button" variant="outline" size="sm" render={<Link href="/dashboard/agents" />}>
           <Bot className="size-3.5 text-primary" />
-          Configure Agents
+          {t("dashboard.configure_agents", "Configure Agents")}
         </Button>
         <Button type="button" variant="outline" size="sm" render={<Link href="/dashboard/executions" />}>
           <PlaySquare className="size-3.5 text-primary" />
-          View Executions
+          {t("dashboard.view_executions", "View Executions")}
         </Button>
         <Button type="button" variant="outline" size="sm" render={<Link href="/dashboard/agent-builder" />}>
           <Hammer className="size-3.5 text-primary" />
-          Agent Builder
+          {t("nav.agent_builder", "Agent Builder")}
         </Button>
       </div>
 
@@ -171,52 +176,56 @@ export function DashboardView({ tenantSlug }: { tenantSlug: string }) {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card size="sm">
               <CardHeader>
-                <CardDescription>Total Projects</CardDescription>
+                <CardDescription>{t("dashboard.total_projects", "Total Projects")}</CardDescription>
                 <CardTitle className="text-2xl font-bold tabular-nums">
                   {stats.projects_count.toLocaleString()}
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Workspace repositories</span>
+                <span>{t("dashboard.workspace_repositories", "Workspace repositories")}</span>
                 <FolderGit2 className="size-4 text-primary" />
               </CardContent>
             </Card>
 
             <Card size="sm">
               <CardHeader>
-                <CardDescription>Active Agents</CardDescription>
+                <CardDescription>{t("dashboard.active_agents", "Active Agents")}</CardDescription>
                 <CardTitle className="text-2xl font-bold tabular-nums">
                   {stats.active_agents_count.toLocaleString()}
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Ready for orchestration</span>
+                <span>{t("dashboard.ready_for_orchestration", "Ready for orchestration")}</span>
                 <Bot className="size-4 text-primary" />
               </CardContent>
             </Card>
 
             <Card size="sm">
               <CardHeader>
-                <CardDescription>Executions</CardDescription>
+                <CardDescription>{t("nav.executions", "Executions")}</CardDescription>
                 <CardTitle className="text-2xl font-bold tabular-nums">
                   {stats.executions_count.toLocaleString()}
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="tabular-nums">{stats.success_rate}% success rate</span>
+                <span className="tabular-nums">
+                  {stats.success_rate}% {t("dashboard.success_rate", "success rate")}
+                </span>
                 <Activity className="size-4 text-emerald-500" />
               </CardContent>
             </Card>
 
             <Card size="sm">
               <CardHeader>
-                <CardDescription>Tokens Processed</CardDescription>
+                <CardDescription>{t("dashboard.tokens_processed", "Tokens Processed")}</CardDescription>
                 <CardTitle className="text-2xl font-bold tabular-nums">
                   {stats.tokens_total.toLocaleString()}
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="tabular-nums">Avg {stats.avg_duration_ms} ms</span>
+                <span className="tabular-nums">
+                  {t("dashboard.avg", "Avg")} {stats.avg_duration_ms} ms
+                </span>
                 <Cpu className="size-4 text-primary" />
               </CardContent>
             </Card>
@@ -226,8 +235,13 @@ export function DashboardView({ tenantSlug }: { tenantSlug: string }) {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Card className="lg:col-span-2">
               <CardHeader>
-                <CardTitle>Execution Volume</CardTitle>
-                <CardDescription>Daily autonomous agent runs across the workspace</CardDescription>
+                <CardTitle>{t("dashboard.execution_volume", "Execution Volume")}</CardTitle>
+                <CardDescription>
+                  {t(
+                    "dashboard.execution_volume_desc",
+                    "Daily autonomous agent runs across the workspace"
+                  )}
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="h-64 w-full min-w-0">
@@ -237,7 +251,7 @@ export function DashboardView({ tenantSlug }: { tenantSlug: string }) {
                       <XAxis dataKey="date" tick={{ fontSize: 12 }} className="text-muted-foreground" />
                       <YAxis tick={{ fontSize: 12 }} className="text-muted-foreground" allowDecimals={false} />
                       <RechartsTooltip />
-                      <Bar dataKey="executions" name="Executions" fill="var(--primary)" radius={[4, 4, 0, 0]} maxBarSize={48} />
+                      <Bar dataKey="executions" name={t("nav.executions", "Executions")} fill="var(--primary)" radius={[4, 4, 0, 0]} maxBarSize={48} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -247,8 +261,8 @@ export function DashboardView({ tenantSlug }: { tenantSlug: string }) {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
-                  <CardTitle>Recent Executions</CardTitle>
-                  <CardDescription>Latest agent runs</CardDescription>
+                  <CardTitle>{t("dashboard.recent_executions", "Recent Executions")}</CardTitle>
+                  <CardDescription>{t("dashboard.recent_executions_desc", "Latest agent runs")}</CardDescription>
                 </div>
                 <Button type="button" variant="ghost" size="icon-sm" render={<Link href="/dashboard/executions" />}>
                   <ArrowUpRight className="size-4" />
@@ -257,7 +271,7 @@ export function DashboardView({ tenantSlug }: { tenantSlug: string }) {
               <CardContent className="space-y-3">
                 {(data?.recent_executions ?? []).length === 0 ? (
                   <p className="text-xs text-muted-foreground py-8 text-center">
-                    No executions recorded yet.
+                    {t("dashboard.no_executions", "No executions recorded yet.")}
                   </p>
                 ) : (
                   (data?.recent_executions ?? []).map((exec) => (
@@ -279,9 +293,10 @@ export function DashboardView({ tenantSlug }: { tenantSlug: string }) {
                             ? "destructive"
                             : "secondary"
                         }
-                        className="h-auto px-2 py-0.5 text-[11px] capitalize"
+                        size="sm"
+                        className="text-[10px] h-5 capitalize"
                       >
-                        {exec.status}
+                        {t(`common.${exec.status}`, exec.status)}
                       </Badge>
                     </div>
                   ))

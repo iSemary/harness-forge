@@ -7,7 +7,35 @@ import { SimpleCRUDPage } from "@/components/simple-crud-page";
 import type { SimpleCRUDConfig } from "@/components/crud-types";
 import { CopyableId } from "@/components/copyable-id";
 import { DateTimeCell } from "@/components/date-time-cell";
+import { useI18n } from "@/context/i18n-context";
 import { projectsApi, type ProjectRow } from "@/lib/resources";
+
+function ProjectEnvironmentBadge({ value }: { value: string }) {
+  const { t } = useI18n();
+  return (
+    <Badge variant="outline" className="text-[10px] h-5 px-1.5 capitalize">
+      {t(`common.${value}`, value)}
+    </Badge>
+  );
+}
+
+function ProjectStatusBadge({ value }: { value: string }) {
+  const { t } = useI18n();
+  return (
+    <Badge
+      variant={
+        value === "active"
+          ? "success"
+          : value === "paused"
+          ? "warning"
+          : "secondary"
+      }
+      className="text-[10px] h-5 px-1.5 capitalize"
+    >
+      {t(`common.${value}`, value)}
+    </Badge>
+  );
+}
 
 const config: SimpleCRUDConfig<ProjectRow> = {
   title: "Projects",
@@ -110,30 +138,13 @@ const config: SimpleCRUDConfig<ProjectRow> = {
       accessorKey: "environment",
       header: "Environment",
       meta: { label: "Environment" },
-      cell: ({ row }) => (
-        <Badge variant="outline" className="h-auto px-2 py-0.5 text-xs capitalize">
-          {row.original.environment}
-        </Badge>
-      ),
+      cell: ({ row }) => <ProjectEnvironmentBadge value={row.original.environment} />,
     },
     {
       accessorKey: "status",
       header: "Status",
       meta: { label: "Status" },
-      cell: ({ row }) => (
-        <Badge
-          variant={
-            row.original.status === "active"
-              ? "success"
-              : row.original.status === "paused"
-              ? "warning"
-              : "secondary"
-          }
-          className="h-auto px-2 py-0.5 text-xs capitalize"
-        >
-          {row.original.status}
-        </Badge>
-      ),
+      cell: ({ row }) => <ProjectStatusBadge value={row.original.status} />,
     },
     {
       accessorKey: "created_at",
