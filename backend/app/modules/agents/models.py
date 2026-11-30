@@ -3,10 +3,10 @@ import uuid
 from sqlalchemy import Float, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.database import Base, SoftDeleteMixin, TenantScopedMixin, TimestampMixin
+from app.core.database import SoftDeleteMixin, TenantBase, TenantScopedMixin, TimestampMixin
 
 
-class Agent(Base, TenantScopedMixin, TimestampMixin, SoftDeleteMixin):
+class Agent(TenantBase, TenantScopedMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "agents"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)

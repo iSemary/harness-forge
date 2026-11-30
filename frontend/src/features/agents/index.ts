@@ -1,2 +1,2 @@
-// Agents feature template placeholder
-export {};
+export { agentsApi } from "@/lib/resources";
+export type { AgentRow } from "@/lib/resources";

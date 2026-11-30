@@ -5,17 +5,20 @@ import { Hammer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { useI18n } from "@/context/i18n-context";
 
 export default function AgentBuilderPage() {
+  const { t } = useI18n();
+
   return (
     <div className="space-y-4">
       <PageHeader
         icon={Hammer}
-        title="Agent Builder"
-        subtitle="Visual workflow studio for multi-agent orchestration"
+        title={t("nav.agent_builder", "Agent Builder")}
+        subtitle={t("agents.builder_subtitle", "Visual workflow studio for multi-agent orchestration")}
         actions={
           <Button type="button" variant="outline" size="action" render={<Link href="/dashboard/agents" />}>
-            View Agents
+            {t("agents.view_agents", "View Agents")}
           </Button>
         }
       />
@@ -26,9 +29,14 @@ export default function AgentBuilderPage() {
             <Hammer className="size-6" />
           </div>
           <div className="space-y-1 max-w-md">
-            <h2 className="text-base font-semibold text-foreground">Agent Builder Canvas</h2>
+            <h2 className="text-base font-semibold text-foreground">
+              {t("agents.builder_canvas", "Agent Builder Canvas")}
+            </h2>
             <p className="text-xs text-muted-foreground">
-              This route is ready as a clean shell. Configure individual agents and prompts in the Agents module while the visual graph editor is integrated.
+              {t(
+                "agents.builder_canvas_desc",
+                "This route is ready as a clean shell. Configure individual agents and prompts in the Agents module while the visual graph editor is integrated."
+              )}
             </p>
           </div>
         </CardContent>
