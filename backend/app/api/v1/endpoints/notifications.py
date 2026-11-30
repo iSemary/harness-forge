@@ -18,6 +18,15 @@ async def list_notifications(
     actor: CurrentActor = Depends(get_current_actor),
     db: AsyncSession = Depends(get_request_db),
 ):
+    """List recent notifications for the current actor.
+
+    Args:
+        actor: Authenticated current actor.
+        db: Tenant-scoped async database session.
+
+    Returns:
+        Success envelope with a list of notification items.
+    """
     stmt = select(Notification).order_by(desc(Notification.created_at)).limit(30)
     if actor.tenant_id is not None:
         stmt = stmt.where(Notification.tenant_id == actor.tenant_id)
@@ -43,6 +52,19 @@ async def mark_notification_read(
     actor: CurrentActor = Depends(get_current_actor),
     db: AsyncSession = Depends(get_request_db),
 ):
+    """Mark a single notification as read.
+
+    Args:
+        notification_id: UUID of the notification to mark read.
+        actor: Authenticated current actor.
+        db: Tenant-scoped async database session.
+
+    Returns:
+        Success envelope with confirmation message.
+
+    Raises:
+        HTTPException: 404 if the notification is not found.
+    """
     stmt = select(Notification).where(Notification.id == notification_id)
     if actor.tenant_id is not None:
         stmt = stmt.where(Notification.tenant_id == actor.tenant_id)
@@ -59,6 +81,15 @@ async def mark_all_notifications_read(
     actor: CurrentActor = Depends(get_current_actor),
     db: AsyncSession = Depends(get_request_db),
 ):
+    """Mark all unread notifications as read for the current actor.
+
+    Args:
+        actor: Authenticated current actor.
+        db: Tenant-scoped async database session.
+
+    Returns:
+        Success envelope with confirmation message.
+    """
     stmt = update(Notification).where(Notification.read_at.is_(None))
     if actor.tenant_id is not None:
         stmt = stmt.where(Notification.tenant_id == actor.tenant_id)

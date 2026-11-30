@@ -54,6 +54,11 @@ CANONICAL_PERMISSIONS = [
     # Activity Logs
     ("activity_logs:read", "Activity Logs", "View audit trail and entity mutation logs"),
     ("activity_logs:export", "Activity Logs", "Export activity logs to CSV or JSON"),
+
+    # Cloud Connectors
+    ("connectors:read", "Cloud Connectors", "View cloud connectors, integrations, and connection status"),
+    ("connectors:manage", "Cloud Connectors", "Connect, configure, reconnect, and refresh cloud connectors"),
+    ("connectors:delete", "Cloud Connectors", "Disconnect cloud integrations and delete stored credentials"),
 ]
 
 DEFAULT_ROLES_CONFIG = {
@@ -75,6 +80,7 @@ DEFAULT_ROLES_CONFIG = {
             "executions:read", "executions:run", "executions:review",
             "media:read", "media:upload",
             "roles:read", "users:read", "activity_logs:read",
+            "connectors:read", "connectors:manage",
         ],
     },
     "project_manager": {
@@ -90,6 +96,7 @@ DEFAULT_ROLES_CONFIG = {
             "executions:read", "executions:run", "executions:review",
             "media:read", "media:upload",
             "roles:read", "users:read", "users:manage", "activity_logs:read",
+            "connectors:read",
         ],
     },
     "reviewer": {
@@ -102,6 +109,7 @@ DEFAULT_ROLES_CONFIG = {
             "executions:read", "executions:review",
             "media:read",
             "activity_logs:read",
+            "connectors:read",
         ],
     },
 }

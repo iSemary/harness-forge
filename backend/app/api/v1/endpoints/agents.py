@@ -1,7 +1,7 @@
 from app.core.crud import BaseCrudRepository
 from app.core.crud_router import build_crud_router
 from app.modules.agents.models import Agent
-from app.modules.agents.schemas import AgentCreate, AgentResponse, AgentUpdate
+from app.modules.agents.schemas import AgentCreate, AgentListResponse, AgentResponse, AgentUpdate
 from app.security.permissions import Permission
 
 
@@ -17,6 +17,8 @@ router = build_crud_router(
     create_schema=AgentCreate,
     update_schema=AgentUpdate,
     response_schema=AgentResponse,
+    list_schema=AgentListResponse,
+    detail_schema=AgentResponse,
     read_permission=Permission.AGENTS_READ,
     create_permission=Permission.AGENTS_CREATE,
     update_permission=Permission.AGENTS_UPDATE,

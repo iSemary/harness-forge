@@ -4,6 +4,7 @@ Registered domain models across Landlord, Utilities, and Tenant databases.
 from app.core.database import Base, LandlordBase, TenantBase, UtilitiesBase
 from app.modules.agents.models import Agent
 from app.modules.audit.models import ActivityLog
+from app.modules.cloud_connectors.models import Connector, WorkspaceConnection
 from app.modules.executions.models import Execution
 from app.modules.knowledge_base.models import KBChunk, KBDocument, KnowledgeBase
 from app.modules.localization.models import CatalogState, Language, Translation
@@ -59,6 +60,7 @@ __all__ = [
     "Language",
     "Translation",
     "AIModel",
+    "Connector",
     # Tenant
     "Role",
     "Permission",
@@ -78,4 +80,5 @@ __all__ = [
     "KBChunk",
     "PlaygroundSession",
     "PlaygroundMessage",
+    "WorkspaceConnection",
 ]

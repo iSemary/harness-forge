@@ -38,8 +38,17 @@ def build_crud_router(
     include_create: bool = True,
     db_dependency: Any = None,
     after_mutate: Any = None,
+    list_schema: type[BaseModel] | None = None,
+    detail_schema: type[BaseModel] | None = None,
 ) -> APIRouter:
-    """Build a standard reference-contract CRUD router with soft deletes, bulk delete, export, and audit logging."""
+    """Build a standard reference-contract CRUD router with soft deletes, bulk delete, export, and audit logging.
+
+    Args:
+        list_schema: Optional lean projection schema for the list endpoint.
+            Defaults to `response_schema` when not provided.
+        detail_schema: Optional full record schema for get/create/update/restore.
+            Defaults to `response_schema` when not provided.
+    """
     router = router or APIRouter()
 
     if db_dependency is None:
@@ -50,8 +59,15 @@ def build_crud_router(
     if required_role:
         deps.append(Depends(require_role(required_role)))
 
-    def _serialize(obj: Any) -> dict[str, Any]:
-        return response_schema.model_validate(obj).model_dump(mode="json")
+    list_response_schema = list_schema or response_schema
+    detail_response_schema = detail_schema or response_schema
+
+    def _serialize(obj: Any, schema: type[BaseModel] | None = None) -> dict[str, Any]:
+        target = schema or detail_response_schema
+        return target.model_validate(obj).model_dump(mode="json")
+
+    def _serialize_list(obj: Any) -> dict[str, Any]:
+        return list_response_schema.model_validate(obj).model_dump(mode="json")
 
     @router.get("", dependencies=deps)
     async def list_records(
@@ -61,7 +77,7 @@ def build_crud_router(
     ):
         rec_tenant_id = actor.tenant_id if getattr(repo, "tenant_scoped", True) else None
         rows, total = await repo.list_paginated(db, rec_tenant_id, params)
-        items = [_serialize(r) for r in rows]
+        items = [_serialize_list(r) for r in rows]
         return api_paginated(items=items, total=total, page=params.page, per_page=params.per_page)
 
     @router.get("/export", dependencies=deps)

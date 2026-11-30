@@ -71,6 +71,11 @@ class Permission(StrEnum):
     USERS_READ = "users:read"
     USERS_MANAGE = "users:manage"
 
+    # Cloud Connectors
+    CONNECTORS_READ = "connectors:read"
+    CONNECTORS_MANAGE = "connectors:manage"
+    CONNECTORS_DELETE = "connectors:delete"
+
 
 # All defined permissions
 ALL_PERMISSIONS: frozenset[Permission] = frozenset(Permission)
@@ -115,6 +120,9 @@ ROLE_PERMISSIONS: dict[RoleEnum, frozenset[Permission]] = {
         Permission.ROLES_MANAGE,
         Permission.USERS_READ,
         Permission.USERS_MANAGE,
+        Permission.CONNECTORS_READ,
+        Permission.CONNECTORS_MANAGE,
+        Permission.CONNECTORS_DELETE,
     }),
 
     RoleEnum.DEVELOPER: frozenset({
@@ -140,6 +148,8 @@ ROLE_PERMISSIONS: dict[RoleEnum, frozenset[Permission]] = {
         Permission.KNOWLEDGE_BASE_QUERY,
         Permission.ROLES_READ,
         Permission.USERS_READ,
+        Permission.CONNECTORS_READ,
+        Permission.CONNECTORS_MANAGE,
     }),
 
     RoleEnum.PROJECT_MANAGER: frozenset({
@@ -165,6 +175,7 @@ ROLE_PERMISSIONS: dict[RoleEnum, frozenset[Permission]] = {
         Permission.ROLES_READ,
         Permission.USERS_READ,
         Permission.USERS_MANAGE,
+        Permission.CONNECTORS_READ,
     }),
 
     RoleEnum.REVIEWER: frozenset({
@@ -181,6 +192,7 @@ ROLE_PERMISSIONS: dict[RoleEnum, frozenset[Permission]] = {
         Permission.ACTIVITY_LOGS_READ,
         Permission.KNOWLEDGE_BASE_READ,
         Permission.KNOWLEDGE_BASE_QUERY,
+        Permission.CONNECTORS_READ,
     }),
 }
 

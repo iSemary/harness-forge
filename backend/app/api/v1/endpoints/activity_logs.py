@@ -22,6 +22,8 @@ RESOURCE_READ_PERMISSIONS: dict[str, Permission] = {
     "KnowledgeBase": Permission.KNOWLEDGE_BASE_READ,
     "KBDocument": Permission.KNOWLEDGE_BASE_READ,
     "Auth": Permission.ACTIVITY_LOGS_READ,
+    "WorkspaceConnection": Permission.CONNECTORS_READ,
+    "Connector": Permission.CONNECTORS_READ,
 }
 
 
@@ -55,6 +57,22 @@ async def list_activity_logs(
     actor: CurrentActor = Depends(get_current_actor),
     db: AsyncSession = Depends(get_request_db),
 ):
+    """List paginated activity logs for the current tenant.
+
+    Args:
+        params: Table list parameters (page, per_page, search, filters, etc.).
+        auditable_type: Optional auditable type filter.
+        auditable_id: Optional auditable ID filter.
+        event: Optional event filter.
+        actor: Authenticated current actor.
+        db: Tenant-scoped async database session.
+
+    Returns:
+        Paginated success envelope with activity log items.
+
+    Raises:
+        HTTPException: 403 if the actor lacks permission to view activity logs.
+    """
     _verify_log_access(actor, auditable_type, auditable_id)
 
     # In case query params specify event or event_type directly
@@ -80,6 +98,19 @@ async def get_activity_log_statistics(
     actor: CurrentActor = Depends(get_current_actor),
     db: AsyncSession = Depends(get_request_db),
 ):
+    """Get activity log statistics for the current tenant.
+
+    Args:
+        params: Table list parameters.
+        actor: Authenticated current actor.
+        db: Tenant-scoped async database session.
+
+    Returns:
+        Success envelope with activity log statistics.
+
+    Raises:
+        HTTPException: 403 if the actor lacks ACTIVITY_LOGS_READ permission.
+    """
     actor.assert_permission(Permission.ACTIVITY_LOGS_READ)
     stats = await ActivityLogService.get_statistics(
         db,
@@ -95,6 +126,18 @@ async def get_activity_log_event_types(
     actor: CurrentActor = Depends(get_current_actor),
     db: AsyncSession = Depends(get_request_db),
 ):
+    """Get distinct activity log event types for the current tenant.
+
+    Args:
+        actor: Authenticated current actor.
+        db: Tenant-scoped async database session.
+
+    Returns:
+        Success envelope with a list of event types.
+
+    Raises:
+        HTTPException: 403 if the actor lacks ACTIVITY_LOGS_READ permission.
+    """
     actor.assert_permission(Permission.ACTIVITY_LOGS_READ)
     events = await ActivityLogService.get_event_types(
         db,
@@ -109,6 +152,18 @@ async def get_activity_log_auditable_types(
     actor: CurrentActor = Depends(get_current_actor),
     db: AsyncSession = Depends(get_request_db),
 ):
+    """Get distinct auditable types for the current tenant's activity logs.
+
+    Args:
+        actor: Authenticated current actor.
+        db: Tenant-scoped async database session.
+
+    Returns:
+        Success envelope with a list of auditable types.
+
+    Raises:
+        HTTPException: 403 if the actor lacks ACTIVITY_LOGS_READ permission.
+    """
     actor.assert_permission(Permission.ACTIVITY_LOGS_READ)
     types = await ActivityLogService.get_auditable_types(
         db,
@@ -124,6 +179,19 @@ async def export_activity_logs(
     actor: CurrentActor = Depends(get_current_actor),
     db: AsyncSession = Depends(get_request_db),
 ):
+    """Export activity logs as CSV for the current tenant.
+
+    Args:
+        params: Table list parameters.
+        actor: Authenticated current actor.
+        db: Tenant-scoped async database session.
+
+    Returns:
+        CSV file download as a StreamingResponse.
+
+    Raises:
+        HTTPException: 403 if the actor lacks ACTIVITY_LOGS_EXPORT permission.
+    """
     actor.assert_permission(Permission.ACTIVITY_LOGS_EXPORT)
     csv_content = await ActivityLogService.export_csv(
         db,

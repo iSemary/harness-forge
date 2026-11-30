@@ -52,6 +52,23 @@ async def login(
     response: Response,
     db: AsyncSession = Depends(get_db),
 ):
+    """Authenticate a user and issue access + refresh tokens.
+
+    Args:
+        payload: Login credentials (email, password).
+        request: Current HTTP request (for host/tenant resolution).
+        response: FastAPI response (for setting auth cookies).
+        db: Landlord database session.
+
+    Returns:
+        Success envelope with token data and optional tenant info.
+
+    Raises:
+        HTTPException: 401 if credentials are invalid.
+        HTTPException: 403 if non-super_admin tries landlord portal.
+        HTTPException: 404 if tenant is not found or inactive.
+        HTTPException: 400 if tenant name is missing without subdomain.
+    """
     user = await UserService.authenticate(db, payload.email, payload.password)
     if not user:
         await record_activity(
@@ -206,6 +223,20 @@ async def register(
     response: Response,
     db: AsyncSession = Depends(get_db),
 ):
+    """Register a new user and provision a tenant workspace.
+
+    Args:
+        payload: Registration payload (email, password, full name, workspace details).
+        request: Current HTTP request.
+        response: FastAPI response (for setting auth cookies).
+        db: Landlord database session.
+
+    Returns:
+        Success envelope with tokens, tenant, and user info.
+
+    Raises:
+        HTTPException: 400 if email or workspace slug already exists.
+    """
     # 1. Check if email already registered
     existing_user = await UserService.get_by_email(db, payload.email)
     if existing_user:
@@ -375,6 +406,16 @@ async def forgot_password(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
+    """Send a password reset email if the account exists (non-enumerating).
+
+    Args:
+        payload: Forgot password request (email, optional tenant name).
+        request: Current HTTP request.
+        db: Landlord database session.
+
+    Returns:
+        Success envelope (always returns success to prevent email enumeration).
+    """
     email = payload.email.strip().lower()
     clean_tenant = (payload.tenant_name or "").strip()
 
@@ -439,6 +480,15 @@ async def validate_reset_token(
     payload: ValidateResetTokenRequest,
     db: AsyncSession = Depends(get_db),
 ):
+    """Validate a password reset token without side effects.
+
+    Args:
+        payload: Reset token validation request.
+        db: Landlord database session.
+
+    Returns:
+        Success envelope with valid flag and optional email/message.
+    """
     valid, user, _prt, error_msg = await UserService.validate_password_reset_token(db, payload.token)
     if valid and user:
         return api_success(data={"valid": True, "email": user.email})
@@ -452,6 +502,19 @@ async def reset_password(
     payload: ResetPasswordRequest,
     db: AsyncSession = Depends(get_db),
 ):
+    """Reset a user's password using a valid reset token.
+
+    Args:
+        payload: Password reset request (token, password, confirmation).
+        db: Landlord database session.
+
+    Returns:
+        Success envelope with confirmation message.
+
+    Raises:
+        HTTPException: 422 if passwords do not match.
+        HTTPException: 400 if the token is invalid or expired.
+    """
     if payload.password_confirmation and payload.password != payload.password_confirmation:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -487,6 +550,19 @@ async def get_current_user_profile(
     actor: CurrentActor = Depends(get_current_actor),
     db: AsyncSession = Depends(get_db),
 ):
+    """Retrieve the authenticated user's profile and permissions.
+
+    Args:
+        request: Current HTTP request (for host/tenant resolution).
+        actor: Authenticated current actor.
+        db: Landlord database session.
+
+    Returns:
+        Success envelope with user profile, role, permissions, and tenant info.
+
+    Raises:
+        HTTPException: 404 if the user is not found.
+    """
     user = await UserService.get_by_id(db, actor.user_id)
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
@@ -512,6 +588,15 @@ async def get_current_user_profile(
 @router.post("/logout")
 @public_endpoint
 async def logout(request: Request, response: Response):
+    """Clear authentication cookies and log the user out.
+
+    Args:
+        request: Current HTTP request.
+        response: FastAPI response (for clearing cookies).
+
+    Returns:
+        Success envelope with logout confirmation message.
+    """
     cookie_domain = get_cookie_domain(request)
     response.delete_cookie(
         key="access_token",

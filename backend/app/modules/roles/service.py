@@ -15,6 +15,7 @@ from app.modules.roles.models import (
     Role,
     RoleHasPermission,
 )
+from app.modules.roles.repositories import RoleRepository, TenantUserRepository
 from app.modules.roles.schemas import (
     RoleCreate,
     RoleUpdate,
@@ -25,8 +26,16 @@ from app.modules.tenants.tenant_models import TenantUser
 
 logger = logging.getLogger(__name__)
 
+_role_repo = RoleRepository()
+_tenant_user_repo = TenantUserRepository()
+
 
 class RoleService:
+    """Application service for role and permission operations.
+
+    Delegates data access to RoleRepository and TenantUserRepository.
+    Business logic (validation, orchestration, authorization rules) lives here.
+    """
     @classmethod
     async def list_roles(
         cls,
@@ -36,30 +45,32 @@ class RoleService:
         skip: int = 0,
         limit: int = 100,
     ) -> list[dict[str, Any]]:
-        stmt = (
-            select(Role)
-            .options(selectinload(Role.permissions))
-            .where(Role.deleted_at.is_(None))
-            .order_by(Role.created_at.desc())
-        )
-        if search:
-            stmt = stmt.where(Role.name.ilike(f"%{search}%"))
-        if role_type == "protected":
-            stmt = stmt.where(Role.is_protected.is_(True))
-        elif role_type == "custom":
-            stmt = stmt.where(Role.is_protected.is_(False))
+        """List roles with optional search and type filtering.
 
-        roles = (await db.execute(stmt.offset(skip).limit(limit))).scalars().all()
+        Args:
+            db: Async database session.
+            search: Optional substring to match against role name.
+            role_type: Optional filter ("protected" or "custom").
+            skip: Number of records to offset.
+            limit: Maximum number of records to return.
+
+        Returns:
+            List of role dictionaries with permission and user counts.
+        """
+        roles = await _role_repo.list_with_permissions(db)
+
+        if search:
+            roles = [r for r in roles if search.lower() in (r.name or "").lower()]
+        if role_type == "protected":
+            roles = [r for r in roles if r.is_protected]
+        elif role_type == "custom":
+            roles = [r for r in roles if not r.is_protected]
+
+        roles = roles[skip : skip + limit]
 
         results = []
         for r in roles:
-            # Query count of users with this role
-            user_count_stmt = select(func.count()).select_from(ModelHasRole).where(
-                ModelHasRole.role_id == r.id,
-                ModelHasRole.model_type == "User",
-            )
-            u_count = (await db.execute(user_count_stmt)).scalar() or 0
-
+            u_count = await cls._count_users_with_role(db, r.id)
             results.append({
                 "id": r.id,
                 "name": r.name,
@@ -67,7 +78,7 @@ class RoleService:
                 "description": r.description,
                 "is_protected": r.is_protected,
                 "permissions": r.permissions,
-                "permissions_count": len(r.permissions),
+                "permissions_count": len(r.permissions or []),
                 "users_count": u_count,
                 "created_at": r.created_at,
                 "updated_at": r.updated_at,
@@ -75,22 +86,48 @@ class RoleService:
         return results
 
     @classmethod
-    async def get_role(cls, db: AsyncSession, role_id: uuid.UUID) -> dict[str, Any]:
-        stmt = (
-            select(Role)
-            .options(selectinload(Role.permissions))
-            .where(Role.id == role_id, Role.deleted_at.is_(None))
-        )
-        role = (await db.execute(stmt)).scalar_one_or_none()
-        if not role:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Role not found")
+    async def _count_users_with_role(
+        cls,
+        db: AsyncSession,
+        role_id: uuid.UUID,
+    ) -> int:
+        """Count users assigned to a role.
 
-        user_count_stmt = select(func.count()).select_from(ModelHasRole).where(
-            ModelHasRole.role_id == role.id,
+        Args:
+            db: Async database session.
+            role_id: UUID of the role.
+
+        Returns:
+            Number of users with this role.
+        """
+        stmt = select(func.count()).select_from(ModelHasRole).where(
+            ModelHasRole.role_id == role_id,
             ModelHasRole.model_type == "User",
         )
-        u_count = (await db.execute(user_count_stmt)).scalar() or 0
+        return int((await db.execute(stmt)).scalar() or 0)
 
+    @classmethod
+    async def get_role(cls, db: AsyncSession, role_id: uuid.UUID) -> dict[str, Any]:
+        """Retrieve a single role by ID with its permissions.
+
+        Args:
+            db: Async database session.
+            role_id: UUID of the role to fetch.
+
+        Returns:
+            Role dictionary with permissions and user count.
+
+        Raises:
+            HTTPException: 404 if the role is not found.
+        """
+        role = await _role_repo.get_by_id(db, role_id)
+        if not role:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Role not found",
+            )
+
+        u_count = await cls._count_users_with_role(db, role_id)
         return {
             "id": role.id,
             "name": role.name,
@@ -98,7 +135,7 @@ class RoleService:
             "description": role.description,
             "is_protected": role.is_protected,
             "permissions": role.permissions,
-            "permissions_count": len(role.permissions),
+            "permissions_count": len(role.permissions or []),
             "users_count": u_count,
             "created_at": role.created_at,
             "updated_at": role.updated_at,
@@ -106,9 +143,20 @@ class RoleService:
 
     @classmethod
     async def create_role(cls, db: AsyncSession, data: RoleCreate) -> Role:
-        # Check uniqueness
-        existing_stmt = select(Role).where(Role.name == data.name, Role.deleted_at.is_(None))
-        if (await db.execute(existing_stmt)).scalar_one_or_none():
+        """Create a new role with optional permission assignments.
+
+        Args:
+            db: Async database session.
+            data: Role creation payload.
+
+        Returns:
+            Created Role instance with permissions loaded.
+
+        Raises:
+            HTTPException: 400 if a role with the same name already exists.
+        """
+        existing = await _role_repo.get_by_name(db, data.name)
+        if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Role with name '{data.name}' already exists",
@@ -129,6 +177,7 @@ class RoleService:
                 db.add(RoleHasPermission(role_id=role.id, permission_id=pid))
 
         await db.commit()
+
         # Reload with permissions
         stmt = (
             select(Role)
@@ -139,14 +188,27 @@ class RoleService:
 
     @classmethod
     async def update_role(cls, db: AsyncSession, role_id: uuid.UUID, data: RoleUpdate) -> Role:
-        stmt = (
-            select(Role)
-            .options(selectinload(Role.permissions))
-            .where(Role.id == role_id, Role.deleted_at.is_(None))
-        )
-        role = (await db.execute(stmt)).scalar_one_or_none()
+        """Update an existing role's name, description, or permissions.
+
+        Args:
+            db: Async database session.
+            role_id: UUID of the role to update.
+            data: Role update payload.
+
+        Returns:
+            Updated Role instance.
+
+        Raises:
+            HTTPException: 404 if role not found.
+            HTTPException: 403 if the role is protected.
+            HTTPException: 400 if the new name conflicts with an existing role.
+        """
+        role = await _role_repo.get_by_id(db, role_id)
         if not role:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Role not found")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Role not found",
+            )
 
         if role.is_protected:
             raise HTTPException(
@@ -155,12 +217,8 @@ class RoleService:
             )
 
         if data.name and data.name != role.name:
-            existing_stmt = select(Role).where(
-                Role.name == data.name,
-                Role.id != role_id,
-                Role.deleted_at.is_(None),
-            )
-            if (await db.execute(existing_stmt)).scalar_one_or_none():
+            existing = await _role_repo.get_by_name(db, data.name)
+            if existing and existing.id != role_id:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"Role with name '{data.name}' already exists",
@@ -181,14 +239,31 @@ class RoleService:
                 db.add(RoleHasPermission(role_id=role.id, permission_id=pid))
 
         await db.commit()
+        stmt = (
+            select(Role)
+            .options(selectinload(Role.permissions))
+            .where(Role.id == role_id)
+        )
         return (await db.execute(stmt)).scalar_one()
 
     @classmethod
     async def delete_role(cls, db: AsyncSession, role_id: uuid.UUID) -> None:
-        stmt = select(Role).where(Role.id == role_id, Role.deleted_at.is_(None))
-        role = (await db.execute(stmt)).scalar_one_or_none()
+        """Soft-delete a role.
+
+        Args:
+            db: Async database session.
+            role_id: UUID of the role to delete.
+
+        Raises:
+            HTTPException: 404 if role not found.
+            HTTPException: 400 if the role is protected.
+        """
+        role = await _role_repo.get_by_id(db, role_id)
         if not role:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Role not found")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Role not found",
+            )
 
         if role.is_protected:
             raise HTTPException(
@@ -196,20 +271,34 @@ class RoleService:
                 detail="System protected roles cannot be deleted.",
             )
 
-        # Soft delete
-        role.deleted_at = datetime.now(UTC)
+        await _role_repo.soft_delete(db, role_id)
         await db.commit()
 
     @classmethod
     async def list_permissions(cls, db: AsyncSession) -> list[Permission]:
+        """List all permissions ordered by module and name.
+
+        Args:
+            db: Async database session.
+
+        Returns:
+            List of Permission instances.
+        """
         stmt = select(Permission).order_by(Permission.module.asc(), Permission.name.asc())
         return list((await db.execute(stmt)).scalars().all())
 
     @classmethod
-    async def get_grouped_permissions(cls, db: AsyncSession) -> dict[str, dict[str, list[dict[str, Any]]]]:
-        """
-        Groups permissions by module PermissionMatrix schema:
-        Record<module, Record<group, list[Permission]>>
+    async def get_grouped_permissions(
+        cls,
+        db: AsyncSession,
+    ) -> dict[str, dict[str, list[dict[str, Any]]]]:
+        """Group permissions by module and category for the UI matrix.
+
+        Args:
+            db: Async database session.
+
+        Returns:
+            Nested dict: {module: {group: [permission dicts]}}.
         """
         perms = await cls.list_permissions(db)
         grouped: dict[str, dict[str, list[dict[str, Any]]]] = {}
@@ -241,6 +330,12 @@ class RoleService:
 
 
 class TenantUserService:
+    """Application service for tenant user operations.
+
+    Delegates data access to TenantUserRepository.
+    Business logic (validation, password hashing, role syncing) lives here.
+    """
+
     @classmethod
     async def list_users(
         cls,
@@ -249,28 +344,36 @@ class TenantUserService:
         skip: int = 0,
         limit: int = 100,
     ) -> list[dict[str, Any]]:
-        stmt = (
-            select(TenantUser)
-            .options(
-                selectinload(TenantUser.roles).selectinload(Role.permissions),
-                selectinload(TenantUser.direct_permissions),
-            )
-            .where(TenantUser.deleted_at.is_(None))
-            .order_by(TenantUser.created_at.desc())
-        )
-        if search:
-            stmt = stmt.where(
-                (TenantUser.email.ilike(f"%{search}%")) | (TenantUser.full_name.ilike(f"%{search}%"))
-            )
+        """List tenant users with optional search, eagerly loading roles and permissions.
 
-        users = (await db.execute(stmt.offset(skip).limit(limit))).scalars().all()
+        Args:
+            db: Async database session.
+            search: Optional substring to match against email or full name.
+            skip: Number of records to offset.
+            limit: Maximum number of records to return.
+
+        Returns:
+            List of user dictionaries with roles and permissions.
+        """
+        users = await _tenant_user_repo.list_with_roles_and_permissions(db)
+
+        if search:
+            term = search.lower()
+            users = [
+                u
+                for u in users
+                if term in (u.email or "").lower() or term in (u.full_name or "").lower()
+            ]
+
+        users = users[skip : skip + limit]
+
         results = []
         for u in users:
             perms = set()
-            for r in u.roles:
-                for p in r.permissions:
+            for r in u.roles or []:
+                for p in r.permissions or []:
                     perms.add(p.name)
-            for p in u.direct_permissions:
+            for p in u.direct_permissions or []:
                 perms.add(p.name)
 
             results.append({
@@ -287,43 +390,59 @@ class TenantUserService:
 
     @classmethod
     async def get_user(cls, db: AsyncSession, user_id: uuid.UUID) -> dict[str, Any]:
-        stmt = (
-            select(TenantUser)
-            .options(
-                selectinload(TenantUser.roles).selectinload(Role.permissions),
-                selectinload(TenantUser.direct_permissions),
+        """Retrieve a single tenant user by ID with roles and permissions.
+
+        Args:
+            db: Async database session.
+            user_id: UUID of the user to fetch.
+
+        Returns:
+            User dictionary with roles and permissions.
+
+        Raises:
+            HTTPException: 404 if the user is not found.
+        """
+        user = await _tenant_user_repo.get_by_id(db, user_id)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found",
             )
-            .where(TenantUser.id == user_id, TenantUser.deleted_at.is_(None))
-        )
-        u = (await db.execute(stmt)).scalar_one_or_none()
-        if not u:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
         perms = set()
-        for r in u.roles:
-            for p in r.permissions:
+        for r in user.roles or []:
+            for p in r.permissions or []:
                 perms.add(p.name)
-        for p in u.direct_permissions:
+        for p in user.direct_permissions or []:
             perms.add(p.name)
 
         return {
-            "id": u.id,
-            "email": u.email,
-            "full_name": u.full_name,
-            "is_active": u.is_active,
-            "roles": u.roles,
+            "id": user.id,
+            "email": user.email,
+            "full_name": user.full_name,
+            "is_active": user.is_active,
+            "roles": user.roles,
             "permissions": sorted(perms),
-            "created_at": u.created_at,
-            "updated_at": u.updated_at,
+            "created_at": user.created_at,
+            "updated_at": user.updated_at,
         }
 
     @classmethod
     async def create_user(cls, db: AsyncSession, data: TenantUserCreate) -> dict[str, Any]:
-        existing_stmt = select(TenantUser).where(
-            TenantUser.email == data.email.lower().strip(),
-            TenantUser.deleted_at.is_(None),
-        )
-        if (await db.execute(existing_stmt)).scalar_one_or_none():
+        """Create a new tenant user with optional role assignments.
+
+        Args:
+            db: Async database session.
+            data: User creation payload.
+
+        Returns:
+            Serialized user dictionary.
+
+        Raises:
+            HTTPException: 400 if a user with the same email already exists.
+        """
+        existing = await _tenant_user_repo.get_by_email(db, data.email)
+        if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"User with email '{data.email}' already exists",
@@ -346,41 +465,55 @@ class TenantUserService:
         return await cls.get_user(db, u.id)
 
     @classmethod
-    async def update_user(cls, db: AsyncSession, user_id: uuid.UUID, data: TenantUserUpdate) -> dict[str, Any]:
-        stmt = (
-            select(TenantUser)
-            .where(TenantUser.id == user_id, TenantUser.deleted_at.is_(None))
-        )
-        u = (await db.execute(stmt)).scalar_one_or_none()
-        if not u:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    async def update_user(
+        cls,
+        db: AsyncSession,
+        user_id: uuid.UUID,
+        data: TenantUserUpdate,
+    ) -> dict[str, Any]:
+        """Update an existing tenant user's profile and role assignments.
 
-        if data.email and data.email.lower().strip() != u.email:
-            existing_stmt = select(TenantUser).where(
-                TenantUser.email == data.email.lower().strip(),
-                TenantUser.id != user_id,
-                TenantUser.deleted_at.is_(None),
+        Args:
+            db: Async database session.
+            user_id: UUID of the user to update.
+            data: User update payload.
+
+        Returns:
+            Serialized user dictionary.
+
+        Raises:
+            HTTPException: 404 if user not found.
+            HTTPException: 400 if the new email conflicts with an existing user.
+        """
+        user = await _tenant_user_repo.get_by_id(db, user_id)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found",
             )
-            if (await db.execute(existing_stmt)).scalar_one_or_none():
+
+        if data.email and data.email.lower().strip() != user.email:
+            existing = await _tenant_user_repo.get_by_email(db, data.email)
+            if existing and existing.id != user_id:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"User with email '{data.email}' already exists",
                 )
-            u.email = data.email.lower().strip()
+            user.email = data.email.lower().strip()
 
         if data.full_name is not None:
-            u.full_name = data.full_name.strip()
+            user.full_name = data.full_name.strip()
 
         if data.is_active is not None:
-            u.is_active = data.is_active
+            user.is_active = data.is_active
 
         if data.password:
-            u.hashed_password = hash_password(data.password)
+            user.hashed_password = hash_password(data.password)
 
         if data.role_ids is not None:
             # Sync roles in model_has_roles
             del_stmt = select(ModelHasRole).where(
-                ModelHasRole.model_id == u.id,
+                ModelHasRole.model_id == user.id,
                 ModelHasRole.model_type == "User",
             )
             existing_mrs = (await db.execute(del_stmt)).scalars().all()
@@ -388,18 +521,29 @@ class TenantUserService:
                 await db.delete(mr)
 
             for rid in data.role_ids:
-                db.add(ModelHasRole(role_id=rid, model_type="User", model_id=u.id))
+                db.add(ModelHasRole(role_id=rid, model_type="User", model_id=user.id))
 
         await db.commit()
-        return await cls.get_user(db, u.id)
+        return await cls.get_user(db, user.id)
 
     @classmethod
     async def delete_user(cls, db: AsyncSession, user_id: uuid.UUID) -> None:
-        stmt = select(TenantUser).where(TenantUser.id == user_id, TenantUser.deleted_at.is_(None))
-        u = (await db.execute(stmt)).scalar_one_or_none()
-        if not u:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        """Soft-delete a tenant user.
 
-        u.deleted_at = datetime.now(UTC)
-        u.is_active = False
+        Args:
+            db: Async database session.
+            user_id: UUID of the user to delete.
+
+        Raises:
+            HTTPException: 404 if user not found.
+        """
+        user = await _tenant_user_repo.get_by_id(db, user_id)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found",
+            )
+
+        user.deleted_at = datetime.now(UTC)
+        user.is_active = False
         await db.commit()

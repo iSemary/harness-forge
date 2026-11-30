@@ -63,6 +63,22 @@ class Settings(BaseSettings):
     GITHUB_CLIENT_ID: str = ""
     GITHUB_CLIENT_SECRET: str = ""
 
+    # Cloud Connectors Configuration & Encryption
+    CONNECTOR_ENCRYPTION_KEY: str = ""
+    CONNECTOR_ENCRYPTION_PREVIOUS_KEYS: str = ""
+    CONNECTOR_OAUTH_REDIRECT_BASE: str = ""
+    CONNECTOR_GITHUB_CLIENT_ID: str = ""
+    CONNECTOR_GITHUB_CLIENT_SECRET: str = ""
+    CONNECTOR_GITLAB_CLIENT_ID: str = ""
+    CONNECTOR_GITLAB_CLIENT_SECRET: str = ""
+    CONNECTOR_GITLAB_BASE_URL: str = "https://gitlab.com"
+    CONNECTOR_BITBUCKET_CLIENT_ID: str = ""
+    CONNECTOR_BITBUCKET_CLIENT_SECRET: str = ""
+    CONNECTOR_SLACK_CLIENT_ID: str = ""
+    CONNECTOR_SLACK_CLIENT_SECRET: str = ""
+    CONNECTOR_DISCORD_CLIENT_ID: str = ""
+    CONNECTOR_DISCORD_CLIENT_SECRET: str = ""
+
     # Redis & Workers
     REDIS_URL: str = "redis://localhost:6379/0"
 

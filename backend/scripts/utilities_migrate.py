@@ -1,5 +1,6 @@
 import asyncio
 
+import app.models  # noqa: F401
 from app.core.database import UtilitiesBase, utilities_engine
 
 

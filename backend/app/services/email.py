@@ -17,6 +17,11 @@ def _send_sync_smtp(msg: EmailMessage) -> None:
 
 
 class EmailService:
+    """Application service for sending transactional emails via SMTP.
+
+    Provides methods for sending password reset and welcome emails asynchronously.
+    """
+
     @staticmethod
     async def send_email(
         to_email: str,

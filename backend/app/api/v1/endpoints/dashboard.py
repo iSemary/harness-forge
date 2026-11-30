@@ -20,6 +20,15 @@ async def get_dashboard_overview(
     actor: CurrentActor = Depends(require_permission(Permission.PROJECTS_READ)),
     db: AsyncSession = Depends(get_request_db),
 ):
+    """Get dashboard overview with project, agent, execution stats and charts.
+
+    Args:
+        actor: Authenticated current actor with PROJECTS_READ permission.
+        db: Tenant-scoped async database session.
+
+    Returns:
+        Success envelope with stats, chart data, recent executions, and recent projects.
+    """
     tid = actor.tenant_id
 
     projects_count = int(

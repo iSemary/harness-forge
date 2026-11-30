@@ -14,11 +14,20 @@ from app.core.crud import record_activity
 from app.core.query import TableListParams
 from app.modules.media.models import MediaFile
 from app.modules.media.schemas import MediaFileResponse
+from app.modules.media.repositories import MediaFileRepository
 from app.modules.media.validation import MediaValidationError, validate_file
 from app.security.rbac import CurrentActor
 
+_media_repo = MediaFileRepository()
+
 
 class MediaService:
+    """Application service for media file operations.
+
+    Delegates data access to MediaFileRepository.
+    Business logic (validation, storage, activity logging) lives here.
+    """
+
     @staticmethod
     def get_storage_root() -> Path:
         """Returns the absolute root directory for media files storage."""
@@ -31,7 +40,17 @@ class MediaService:
 
     @staticmethod
     def resolve_disk_path(storage_key: str) -> Path:
-        """Safely resolve a storage key to an absolute disk path with traversal protection."""
+        """Safely resolve a storage key to an absolute disk path with traversal protection.
+
+        Args:
+            storage_key: Relative storage key under the media root.
+
+        Returns:
+            Absolute resolved disk path.
+
+        Raises:
+            HTTPException: 400 if the path escapes the storage root.
+        """
         clean_key = storage_key.lstrip("/")
         root = MediaService.get_storage_root()
         target = (root / clean_key).resolve()
@@ -44,7 +63,15 @@ class MediaService:
 
     @staticmethod
     def build_public_url(request: Request | None, media: MediaFile) -> str:
-        """Format a host-aware public URL for a media file."""
+        """Format a host-aware public URL for a media file.
+
+        Args:
+            request: Optional current HTTP request for host-aware URL building.
+            media: MediaFile instance.
+
+        Returns:
+            Public URL string, or empty string if the file is not public.
+        """
         if media.access_level != "public":
             return ""
 
@@ -75,7 +102,24 @@ class MediaService:
         folder: str = "media",
         request: Request | None = None,
     ) -> MediaFile:
-        """Upload a single file, write to disk, and persist DB record."""
+        """Upload a single file, write to disk, and persist DB record.
+
+        Args:
+            db: Async database session.
+            file: Uploaded file from the client.
+            actor: Authenticated current actor.
+            access_level: Access level ("public", "private", etc.).
+            folder: Storage subfolder.
+            request: Optional current HTTP request for URL building.
+
+        Returns:
+            Created MediaFile instance with computed public URL.
+
+        Raises:
+            HTTPException: 400 if the file cannot be read.
+            HTTPException: 422 if the file is empty or fails validation.
+            HTTPException: 500 if writing to disk fails.
+        """
         raw_name = file.filename or "uploaded_file"
         try:
             content = await file.read()
@@ -183,7 +227,22 @@ class MediaService:
         folder: str = "media",
         request: Request | None = None,
     ) -> list[MediaFile]:
-        """Upload multiple files in bulk."""
+        """Upload multiple files in bulk.
+
+        Args:
+            db: Async database session.
+            files: List of uploaded files.
+            actor: Authenticated current actor.
+            access_level: Access level for all files.
+            folder: Storage subfolder.
+            request: Optional current HTTP request.
+
+        Returns:
+            List of created MediaFile instances.
+
+        Raises:
+            HTTPException: 422 if no files are provided or too many files.
+        """
         if not files:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -220,7 +279,18 @@ class MediaService:
         is_super_admin: bool = False,
         allow_public: bool = False,
     ) -> MediaFile | None:
-        """Find media record by ID, respecting tenant boundaries."""
+        """Find media record by ID, respecting tenant boundaries.
+
+        Args:
+            db: Async database session.
+            media_id: UUID of the media file.
+            tenant_id: Optional tenant ID for tenant-scoped lookup.
+            is_super_admin: Whether the actor bypasses tenant restrictions.
+            allow_public: Whether to include public files from other tenants.
+
+        Returns:
+            MediaFile instance if found, None otherwise.
+        """
         stmt = select(MediaFile).where(
             MediaFile.id == media_id,
             MediaFile.deleted_at.is_(None),
@@ -246,7 +316,16 @@ class MediaService:
         media_id: uuid.UUID,
         actor: CurrentActor,
     ) -> None:
-        """Soft-delete a media record, remove physical file from disk, and record activity log."""
+        """Soft-delete a media record, remove physical file from disk, and record activity log.
+
+        Args:
+            db: Async database session.
+            media_id: UUID of the media file to delete.
+            actor: Authenticated current actor.
+
+        Raises:
+            HTTPException: 404 if the media file is not found.
+        """
         media = await cls.get_by_id(
             db,
             media_id,
@@ -293,7 +372,18 @@ class MediaService:
         is_super_admin: bool = False,
         request: Request | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
-        """List paginated media files for a tenant."""
+        """List paginated media files for a tenant.
+
+        Args:
+            db: Async database session.
+            tenant_id: Optional tenant ID for tenant-scoped listing.
+            params: Table list parameters (page, per_page, search, filters, etc.).
+            is_super_admin: Whether the actor bypasses tenant restrictions.
+            request: Optional current HTTP request for URL building.
+
+        Returns:
+            Tuple of (serialized media items, total count).
+        """
         query = select(MediaFile).where(MediaFile.deleted_at.is_(None))
         if not is_super_admin:
             if tenant_id:

@@ -25,6 +25,18 @@ async def list_users(
     actor: CurrentActor = Depends(require_permission(Permission.USERS_READ)),
     db: AsyncSession = Depends(get_request_db),
 ):
+    """List tenant users with pagination and optional search.
+
+    Args:
+        page: 1-based page number.
+        per_page: Number of items per page (max 100).
+        search: Optional substring to match against email or full name.
+        actor: Authenticated current actor with USERS_READ permission.
+        db: Tenant-scoped async database session.
+
+    Returns:
+        Paginated list of serialized user resources.
+    """
     skip = (page - 1) * per_page
     users_data = await TenantUserService.list_users(
         db, search=search, skip=skip, limit=per_page
@@ -45,6 +57,16 @@ async def create_user(
     actor: CurrentActor = Depends(require_permission(Permission.USERS_MANAGE)),
     db: AsyncSession = Depends(get_request_db),
 ):
+    """Create a new tenant user.
+
+    Args:
+        data: User creation payload.
+        actor: Authenticated current actor with USERS_MANAGE permission.
+        db: Tenant-scoped async database session.
+
+    Returns:
+        Serialized created user resource.
+    """
     user_dict = await TenantUserService.create_user(db, data)
     return api_success(
         data=TenantUserResponse.model_validate(user_dict).model_dump(mode="json"),
@@ -59,6 +81,19 @@ async def get_user(
     actor: CurrentActor = Depends(require_permission(Permission.USERS_READ)),
     db: AsyncSession = Depends(get_request_db),
 ):
+    """Retrieve a single tenant user by ID.
+
+    Args:
+        user_id: UUID of the user to fetch.
+        actor: Authenticated current actor with USERS_READ permission.
+        db: Tenant-scoped async database session.
+
+    Returns:
+        Serialized user resource.
+
+    Raises:
+        HTTPException: 404 if the user is not found.
+    """
     user_dict = await TenantUserService.get_user(db, user_id)
     return api_success(
         data=TenantUserResponse.model_validate(user_dict).model_dump(mode="json"),
@@ -72,6 +107,20 @@ async def update_user(
     actor: CurrentActor = Depends(require_permission(Permission.USERS_MANAGE)),
     db: AsyncSession = Depends(get_request_db),
 ):
+    """Update an existing tenant user.
+
+    Args:
+        user_id: UUID of the user to update.
+        data: User update payload.
+        actor: Authenticated current actor with USERS_MANAGE permission.
+        db: Tenant-scoped async database session.
+
+    Returns:
+        Serialized updated user resource.
+
+    Raises:
+        HTTPException: 404 if the user is not found.
+    """
     user_dict = await TenantUserService.update_user(db, user_id, data)
     return api_success(
         data=TenantUserResponse.model_validate(user_dict).model_dump(mode="json"),
@@ -85,5 +134,18 @@ async def delete_user(
     actor: CurrentActor = Depends(require_permission(Permission.USERS_MANAGE)),
     db: AsyncSession = Depends(get_request_db),
 ):
+    """Soft-delete a tenant user.
+
+    Args:
+        user_id: UUID of the user to delete.
+        actor: Authenticated current actor with USERS_MANAGE permission.
+        db: Tenant-scoped async database session.
+
+    Returns:
+        Success message indicating the user was deleted.
+
+    Raises:
+        HTTPException: 404 if the user is not found.
+    """
     await TenantUserService.delete_user(db, user_id)
     return api_success(data=None, message="User deleted successfully")

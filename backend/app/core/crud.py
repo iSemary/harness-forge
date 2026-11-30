@@ -23,6 +23,13 @@ REDACTED_KEYS = {
     "byok_key",
     "x-llm-api-key",
     "llm_key",
+    "cred",
+    "credential",
+    "credentials",
+    "service_account",
+    "private_key",
+    "access_key",
+    "secret_access_key",
 }
 
 

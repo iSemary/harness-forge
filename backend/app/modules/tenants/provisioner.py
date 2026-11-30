@@ -116,6 +116,12 @@ class TenantProvisioner:
                 await conn.execute(
                     text("ALTER TABLE kb_documents ADD COLUMN IF NOT EXISTS embedding_model_name VARCHAR(128);")
                 )
+                await conn.execute(
+                    text(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS uq_workspace_connections_tenant_provider_name "
+                        "ON workspace_connections (tenant_id, provider, display_name) WHERE deleted_at IS NULL;"
+                    )
+                )
 
         # Seed default roles, permissions, and assign roles to users
         from app.modules.roles.seeder import RolePermissionSeeder

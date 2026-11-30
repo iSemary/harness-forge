@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import Float, ForeignKey, String, Text
+from sqlalchemy import Float, ForeignKey, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import SoftDeleteMixin, TenantBase, TenantScopedMixin, TimestampMixin
@@ -21,3 +21,4 @@ class Agent(TenantBase, TenantScopedMixin, TimestampMixin, SoftDeleteMixin):
     status: Mapped[str] = mapped_column(String(32), default="active", nullable=False)
     system_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
     temperature: Mapped[float] = mapped_column(Float, default=0.2, nullable=False)
+    workflow_graph: Mapped[dict | None] = mapped_column(JSON, nullable=True)

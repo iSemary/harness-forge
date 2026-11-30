@@ -22,11 +22,13 @@ from app.security.tenant_context import (
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     try:
         from app.core.database import UtilitiesSessionLocal
+        from app.modules.cloud_connectors.catalog_service import ConnectorCatalogService
         from app.modules.localization.service import LocalizationService
         from app.modules.models.service import AIModelService
         async with UtilitiesSessionLocal() as session:
             await LocalizationService.ensure_seeded(session)
             await AIModelService.ensure_default_models_seeded(session)
+            await ConnectorCatalogService.ensure_default_connectors_seeded(session)
     except Exception:
         pass
     yield

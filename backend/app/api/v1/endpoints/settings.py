@@ -24,6 +24,19 @@ async def get_settings(
     actor: CurrentActor = Depends(require_permission(Permission.SETTINGS_READ)),
     db: AsyncSession = Depends(get_landlord_db),
 ):
+    """Get the current tenant's settings.
+
+    Args:
+        actor: Authenticated current actor with SETTINGS_READ permission.
+        db: Landlord database session.
+
+    Returns:
+        Success envelope with the tenant settings dictionary.
+
+    Raises:
+        HTTPException: 400 if no tenant context.
+        HTTPException: 404 if the tenant is not found.
+    """
     if not actor.tenant_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tenant context required")
     tenant = await TenantService.get_by_id(db, actor.tenant_id)
@@ -38,6 +51,20 @@ async def update_settings(
     actor: CurrentActor = Depends(require_permission(Permission.SETTINGS_MANAGE)),
     db: AsyncSession = Depends(get_landlord_db),
 ):
+    """Update the current tenant's settings (deep merge).
+
+    Args:
+        payload: Settings update payload with a settings dictionary.
+        actor: Authenticated current actor with SETTINGS_MANAGE permission.
+        db: Landlord database session.
+
+    Returns:
+        Success envelope with the merged settings dictionary.
+
+    Raises:
+        HTTPException: 400 if no tenant context.
+        HTTPException: 404 if the tenant is not found.
+    """
     if not actor.tenant_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tenant context required")
     tenant = await TenantService.get_by_id(db, actor.tenant_id)

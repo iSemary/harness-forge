@@ -71,6 +71,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "app/modules/localization/catalog.py" = ["E501"]
+"app/modules/cloud_connectors/catalog.py" = ["E501"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]

@@ -128,6 +128,8 @@ async def setup_db():
 
         await LocalizationService.ensure_seeded(session)
         await AIModelService.ensure_default_models_seeded(session)
+        from app.modules.cloud_connectors.catalog_service import ConnectorCatalogService
+        await ConnectorCatalogService.ensure_default_connectors_seeded(session)
         from app.modules.roles.seeder import RolePermissionSeeder
         await RolePermissionSeeder.seed(session)
 
