@@ -9,6 +9,7 @@ import {
   Cpu,
   Database,
   ExternalLink,
+  Hammer,
   Layers,
   MessageSquareCode,
   Save,
@@ -169,6 +170,16 @@ export default function AgentDetailPage({ params }: PageProps) {
         </div>
 
         <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="action"
+            render={<Link href={`/dashboard/agent-builder?agentId=${agent.id}`} />}
+            className="gap-1.5"
+          >
+            <Hammer className="size-3.5" />
+            <span>{t("agents.open_in_builder", "Open in Agent Builder")}</span>
+          </Button>
           <ActivityLogButton auditableType="Agent" auditableId={agent.uuid} />
         </div>
       </div>

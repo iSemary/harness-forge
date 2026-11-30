@@ -48,3 +48,8 @@ This repository enforces strict architectural, security, and UI/UX conventions a
 - Each chat completion turn must log an `Execution` record with `trigger_type="playground"` to capture token counts, latency, and costs in workspace telemetry.
 - Evaluate conditional RAG gating via `SmartRAGGatePolicy` (`auto`, `always`, `off`), ensuring casual greetings skip retrieval while related questions inject grounded chunks with cosine similarity metrics (`dense_similarity >= 0.25`).
 - The Playground tab must remain the default opened tab on the Agent Details page (`/dashboard/agents/[id]?tab=playground`).
+
+## 8. Agent Builder & Visual Workflow Studio (`backend/`, `frontend/`)
+- The `/dashboard/agent-builder` route uses a split-pane layout: `@xyflow/react` workflow canvas on the left (`WorkflowCanvas` + compact Node Inspector) and dual-mode `Build (Copilot)` / `Test (Runner)` chat on the right (`BuilderChatPane`).
+- Workflows are persisted on `Agent.workflow_graph` (`JSON` column in `harnessforge_{tenant_slug}.agents`) and support 6 node types: `trigger`, `llm`, `knowledge_base`, `condition`, `tool`, and `output`.
+- Copilot (`POST /apis/v1/agent-builder/copilot`, `agents:update`) and Test Runner (`POST /apis/v1/agent-builder/test`, `executions:run`) must use `LLMProviderRegistry` with `X-LLM-API-Key` BYOK support and never persist raw API keys.

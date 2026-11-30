@@ -1,2 +1,2 @@
-// Agent Builder feature template placeholder
-export {};
+export { AgentBuilderWorkspace } from "./agent-builder-workspace";
+export type * from "./types";

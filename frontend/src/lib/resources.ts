@@ -508,3 +508,155 @@ export const createLandlordTranslation = landlordTranslationsApi.create;
 export const updateLandlordTranslation = landlordTranslationsApi.update;
 export const deleteLandlordTranslation = landlordTranslationsApi.remove;
 
+// =============================================================================
+// Cloud Connectors & Workspace Connections
+// =============================================================================
+
+export interface ConnectorCapability {
+  name: string;
+  title: string;
+  description: string;
+  required_scopes: string[];
+  risk_level: "read" | "write" | "admin";
+  requires_approval: boolean;
+}
+
+export interface CredentialFieldOption {
+  label: string;
+  value: string;
+}
+
+export interface CredentialFieldSchema {
+  field: string;
+  label: string;
+  type: "text" | "password" | "textarea" | "select";
+  required: boolean;
+  placeholder?: string;
+  secret?: boolean;
+  helper_text?: string;
+  default?: string;
+  options?: CredentialFieldOption[];
+}
+
+export interface WorkspaceConnectionRow {
+  id: string;
+  uuid: string;
+  workspace_id: string;
+  tenant_id: string;
+  connector_id: string;
+  provider: string;
+  display_name: string;
+  status: "connected" | "not_connected" | "expired" | "error";
+  scopes: string[];
+  metadata: Record<string, any>;
+  last_error?: string | null;
+  connected_by?: string | null;
+  connected_at?: string | null;
+  last_used_at?: string | null;
+  expires_at?: string | null;
+  key_version?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CloudConnectorRow {
+  id: string;
+  uuid: string;
+  provider: string;
+  name: string;
+  category: "developer_tools" | "cloud_providers" | "communication";
+  authentication_type: "oauth2" | "credentials";
+  description: string;
+  default_scopes: string[];
+  credential_schema: CredentialFieldSchema[];
+  capabilities: ConnectorCapability[];
+  is_configured: boolean;
+  workspace_status: "connected" | "not_connected" | "expired" | "error";
+  connections_count: number;
+  connections: WorkspaceConnectionRow[];
+}
+
+export const cloudConnectorsApi = {
+  list: async (params?: { category?: string; search?: string }): Promise<CloudConnectorRow[]> => {
+    const res = await api.get<CloudConnectorRow[]>("/cloud-connectors", { params });
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
+  get: async (provider: string): Promise<CloudConnectorRow> => {
+    const res = await api.get<CloudConnectorRow>(`/cloud-connectors/${provider}`);
+    return res.data;
+  },
+
+  initiateOAuth: async (
+    provider: string,
+    payload: { display_name?: string; scopes?: string[]; return_url?: string }
+  ): Promise<{ authorization_url: string; provider: string; state: string }> => {
+    const res = await api.post<{ authorization_url: string; provider: string; state: string }>(
+      `/cloud-connectors/${provider}/connect`,
+      payload
+    );
+    return res.data;
+  },
+
+  submitCredentials: async (
+    provider: string,
+    payload: { display_name?: string; credentials: Record<string, any>; scopes?: string[] }
+  ): Promise<WorkspaceConnectionRow> => {
+    const res = await api.post<WorkspaceConnectionRow>(
+      `/cloud-connectors/${provider}/credentials`,
+      payload
+    );
+    return res.data;
+  },
+
+  listConnections: async (provider?: string): Promise<WorkspaceConnectionRow[]> => {
+    const res = await api.get<WorkspaceConnectionRow[]>("/cloud-connectors/connections", {
+      params: provider ? { provider } : undefined,
+    });
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
+  getConnection: async (connectionId: string): Promise<WorkspaceConnectionRow> => {
+    const res = await api.get<WorkspaceConnectionRow>(`/cloud-connectors/connections/${connectionId}`);
+    return res.data;
+  },
+
+  checkStatus: async (connectionId: string): Promise<WorkspaceConnectionRow> => {
+    const res = await api.post<WorkspaceConnectionRow>(
+      `/cloud-connectors/connections/${connectionId}/check-status`
+    );
+    return res.data;
+  },
+
+  reconnect: async (
+    connectionId: string,
+    payload?: { return_url?: string; credentials?: Record<string, any> }
+  ): Promise<any> => {
+    const res = await api.post(`/cloud-connectors/connections/${connectionId}/reconnect`, payload || {});
+    return res.data;
+  },
+
+  rotate: async (
+    connectionId: string,
+    payload?: { new_credentials?: Record<string, any> }
+  ): Promise<WorkspaceConnectionRow> => {
+    const res = await api.post<WorkspaceConnectionRow>(
+      `/cloud-connectors/connections/${connectionId}/rotate`,
+      payload || {}
+    );
+    return res.data;
+  },
+
+  disconnect: async (connectionId: string): Promise<WorkspaceConnectionRow> => {
+    const res = await api.post<WorkspaceConnectionRow>(
+      `/cloud-connectors/connections/${connectionId}/disconnect`
+    );
+    return res.data;
+  },
+
+  delete: async (connectionId: string): Promise<void> => {
+    await api.delete(`/cloud-connectors/connections/${connectionId}`);
+  },
+};
+
+
