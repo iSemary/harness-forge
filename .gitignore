@@ -1,2 +1,3 @@
 .temp
 /storage/
+.ruff_cache/
