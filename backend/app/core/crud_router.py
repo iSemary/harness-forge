@@ -245,6 +245,53 @@ def build_crud_router(
         await db.commit()
         return api_success(data=_serialize(obj), message=f"{auditable_type} updated successfully")
 
+    @router.patch("/{record_id}", dependencies=deps)
+    async def partial_update_record(
+        record_id: uuid.UUID,
+        request: Request,
+        actor: CurrentActor = Depends(require_permission(update_permission)),
+        db: AsyncSession = Depends(db_dependency),
+    ):
+        """Partially update a single record.
+
+        Same permission, validation, audit logging and response envelope
+        as PUT; only the fields present in the body are changed.
+        The agent-builder frontend saves workflow_graph via PATCH.
+
+        Args:
+            record_id: UUID of the record to update.
+            request: HTTP request carrying the partial update body.
+            actor: Authenticated current actor with update permission.
+            db: Tenant-scoped async database session.
+
+        Returns:
+            Serialized record in the standard success envelope.
+
+        Raises:
+            HTTPException: 404 if the record is not found.
+        """
+        rec_tenant_id = actor.tenant_id if getattr(repo, "tenant_scoped", True) else None
+        body = await request.json()
+        payload = update_schema.model_validate(body)
+        data = payload.model_dump(exclude_unset=True)
+        obj, old_values = await repo.update(db, record_id, data, tenant_id=rec_tenant_id)
+        await record_activity(
+            db,
+            tenant_id=rec_tenant_id,
+            actor_id=actor.user_id,
+            actor_name=actor.full_name,
+            actor_email=actor.email,
+            auditable_type=auditable_type,
+            auditable_id=obj.id,
+            event="updated",
+            old_values={k: str(v) if isinstance(v, uuid.UUID) else v for k, v in old_values.items()},
+            new_values=payload.model_dump(mode="json", exclude_unset=True),
+        )
+        if after_mutate:
+            await after_mutate(db, obj, "updated")
+        await db.commit()
+        return api_success(data=_serialize(obj), message=f"{auditable_type} updated successfully")
+
     @router.delete("/{record_id}", dependencies=deps)
     async def delete_record(
         record_id: uuid.UUID,

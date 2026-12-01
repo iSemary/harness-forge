@@ -170,17 +170,21 @@ def api_error(
         A JSONResponse with status, data (null), message, and a structured
         error object containing code, message, field, and details.
     """
-    return JSONResponse(
-        status_code=status_code,
-        content={
-            "status": "error",
-            "data": None,
+    resolved_details = details if details is not None else errors
+    content: dict[str, object] = {
+        "status": "error",
+        "data": None,
+        "message": message,
+        "error": {
+            "code": code.value,
             "message": message,
-            "error": {
-                "code": code.value,
-                "message": message,
-                "field": field,
-                "details": details if details is not None else errors,
-            },
+            "field": field,
+            "details": resolved_details,
         },
-    )
+    }
+    # Top-level "errors" is part of the error envelope: the frontend
+    # (src/lib/error-copy.ts) and the test suite read field errors from
+    # body["errors"], not from error.details.
+    if resolved_details is not None:
+        content["errors"] = resolved_details
+    return JSONResponse(status_code=status_code, content=content)

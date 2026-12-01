@@ -37,13 +37,17 @@ class AgentListResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    uuid: str
     name: str
     role: str
     model: str
     status: str
     created_at: datetime
     updated_at: datetime
+
+    @computed_field
+    @property
+    def uuid(self) -> str:
+        return str(self.id)
 
 
 class AgentResponse(BaseModel):

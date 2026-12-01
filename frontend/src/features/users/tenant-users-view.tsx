@@ -1,41 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import type { ColumnDef } from "@tanstack/react-table";
-import {
-  CheckCircle2,
-  Lock,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Shield,
-  Trash2,
-  UserCheck,
-  UserPlus,
-  Users,
-} from "lucide-react";
+import { Plus, RotateCcw, Users } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { CopyableId } from "@/components/copyable-id";
 import { DataTable } from "@/components/data-table";
-import { DateTimeCell } from "@/components/date-time-cell";
-import { DotmSquare4 } from "@/components/ui/dotm-square-4";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
-import { SegmentedProgress } from "@/components/ui/segmented-progress";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { useI18n } from "@/context/i18n-context";
 import { usePermissions } from "@/hooks/use-permissions";
 import {
@@ -46,7 +17,18 @@ import {
   updateTenantUser,
 } from "@/features/roles/api";
 import type { Role, TenantUser } from "@/features/roles/types";
+import { buildUserColumns } from "./components/users-columns";
+import { UserFormSheet, type UserFormValues } from "./components/user-form-sheet";
+import { UsersKpiCards } from "./components/users-kpi-cards";
 
+/**
+ * Thin shell for the tenant users view. It owns only the page state
+ * (users, roles, pagination, form sheet, delete dialog) and the API calls,
+ * and composes the config-driven pieces in ./components/ + ./config.ts:
+ * UsersKpiCards, buildUserColumns and UserFormSheet. All repeated JSX
+ * (KPI cards, table cells, form fields) lives in those pieces, rendered
+ * dynamically from declarative config — no per-card/per-field branches here.
+ */
 export function TenantUsersView() {
   const { t } = useI18n();
   const { hasPermission } = usePermissions();
@@ -202,128 +184,25 @@ export function TenantUsersView() {
     }
   };
 
-  const columns = useMemo<Array<ColumnDef<TenantUser>>>(
-    () => [
-      {
-        accessorKey: "id",
-        header: "ID",
-        meta: { label: "ID", copyable: true },
-        cell: ({ row }) => (
-          <CopyableId value={row.original.id.slice(0, 8)} copyValue={row.original.id} />
-        ),
-      },
-      {
-        accessorKey: "full_name",
-        header: "Member",
-        meta: { label: "Member" },
-        cell: ({ row }) => (
-          <div className="flex flex-col">
-            <span className="font-medium text-xs text-foreground">{row.original.full_name}</span>
-            <span className="text-[11px] text-muted-foreground">{row.original.email}</span>
-          </div>
-        ),
-      },
-      {
-        accessorKey: "roles",
-        header: "Assigned Roles",
-        meta: { label: "Assigned Roles" },
-        cell: ({ row }) => {
-          const userRoles = row.original.roles || [];
-          if (userRoles.length === 0) {
-            return <span className="text-xs text-muted-foreground">None</span>;
-          }
-          return (
-            <div className="flex flex-wrap gap-1">
-              {userRoles.map((r) => (
-                <Badge
-                  key={r.id}
-                  variant={r.name === "admin" ? "default" : "secondary"}
-                  className="gap-1 text-[10px] font-normal h-5"
-                >
-                  {r.is_protected ? <Lock className="size-2.5" /> : <Shield className="size-2.5" />}
-                  <span className="capitalize">{r.name.replace(/_/g, " ")}</span>
-                </Badge>
-              ))}
-            </div>
-          );
+  const columns = useMemo(
+    () =>
+      buildUserColumns({
+        canManageUsers,
+        onEdit: openEdit,
+        onDeleteRequest: (u) => {
+          setDeletingUser(u);
+          setConfirmDeleteOpen(true);
         },
-      },
-      {
-        accessorKey: "permissions",
-        header: "Permissions",
-        meta: { label: "Permissions" },
-        cell: ({ row }) => {
-          const count = row.original.permissions?.length ?? 0;
-          return (
-            <span className="font-mono text-xs tabular-nums text-muted-foreground">
-              {count} grants
-            </span>
-          );
-        },
-      },
-      {
-        accessorKey: "is_active",
-        header: "Status",
-        meta: { label: "Status" },
-        cell: ({ row }) => {
-          const active = row.original.is_active;
-          return (
-            <Badge
-              variant={active ? "outline" : "secondary"}
-              className={`text-[10px] h-5 ${active ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400" : ""}`}
-            >
-              {active ? "Active" : "Inactive"}
-            </Badge>
-          );
-        },
-      },
-      {
-        accessorKey: "created_at",
-        header: "Joined",
-        meta: { label: "Joined" },
-        cell: ({ row }) => <DateTimeCell value={row.original.created_at} />,
-      },
-      {
-        id: "actions",
-        header: "",
-        cell: ({ row }) => {
-          const user = row.original;
-          return (
-            <div className="flex items-center justify-end gap-1">
-              {canManageUsers && (
-                <>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="size-7 p-0 text-muted-foreground hover:text-foreground"
-                    onClick={() => openEdit(user)}
-                    title="Edit Member"
-                  >
-                    <Pencil className="size-3.5" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="size-7 p-0 text-muted-foreground hover:text-destructive"
-                    onClick={() => {
-                      setDeletingUser(user);
-                      setConfirmDeleteOpen(true);
-                    }}
-                    title="Deactivate Member"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
-                </>
-              )}
-            </div>
-          );
-        },
-      },
-    ],
+      }),
     [canManageUsers]
   );
+
+  const handleFormValuesChange = (patch: Partial<UserFormValues>) => {
+    if (patch.name !== undefined) setFormName(patch.name);
+    if (patch.email !== undefined) setFormEmail(patch.email);
+    if (patch.password !== undefined) setFormPassword(patch.password);
+    if (patch.roleIds !== undefined) setFormRoleIds(patch.roleIds);
+  };
 
   return (
     <div className="space-y-6">
@@ -364,77 +243,7 @@ export function TenantUsersView() {
       />
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Card 1: Total Members */}
-        <Card className="border border-border/80 bg-card shadow-2xs">
-          <CardContent className="p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">Total Team Members</span>
-              <Users className="size-4 text-muted-foreground" />
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight text-foreground font-mono tabular-nums">
-                {stats.total}
-              </span>
-              <span className="text-xs text-muted-foreground">users</span>
-            </div>
-            <SegmentedProgress value={stats.total} max={Math.max(stats.total, 10)} colorClass="bg-zinc-900 dark:bg-zinc-100" />
-          </CardContent>
-        </Card>
-
-        {/* Card 2: Active Members */}
-        <Card className="border border-border/80 bg-card shadow-2xs">
-          <CardContent className="p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">Active Members</span>
-              <UserCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight text-foreground font-mono tabular-nums">
-                {stats.activeCount}
-              </span>
-              <span className="text-xs text-muted-foreground font-mono">
-                {stats.total > 0 ? `${Math.round((stats.activeCount / stats.total) * 100)}% active` : "—"}
-              </span>
-            </div>
-            <SegmentedProgress value={stats.activeCount} max={Math.max(stats.total, 1)} colorClass="bg-emerald-500" />
-          </CardContent>
-        </Card>
-
-        {/* Card 3: Workspace Administrators */}
-        <Card className="border border-border/80 bg-card shadow-2xs">
-          <CardContent className="p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">Workspace Admins</span>
-              <Shield className="size-4 text-muted-foreground" />
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight text-foreground font-mono tabular-nums">
-                {stats.adminCount}
-              </span>
-              <span className="text-xs text-muted-foreground">full access</span>
-            </div>
-            <SegmentedProgress value={stats.adminCount} max={Math.max(stats.total, 1)} colorClass="bg-blue-500" />
-          </CardContent>
-        </Card>
-
-        {/* Card 4: Roles Available */}
-        <Card className="border border-border/80 bg-card shadow-2xs">
-          <CardContent className="p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">Roles Available</span>
-              <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight text-foreground font-mono tabular-nums">
-                {stats.rolesCount}
-              </span>
-              <span className="text-xs text-muted-foreground">assignable</span>
-            </div>
-            <SegmentedProgress value={stats.rolesCount} max={Math.max(stats.rolesCount, 5)} colorClass="bg-emerald-500" />
-          </CardContent>
-        </Card>
-      </div>
+      <UsersKpiCards stats={stats} />
 
       {/* DataTable */}
       <DataTable
@@ -450,152 +259,21 @@ export function TenantUsersView() {
       />
 
       {/* Member Create / Edit Sheet */}
-      <Sheet open={userSheetOpen} onOpenChange={setUserSheetOpen}>
-        <SheetContent widthPreset="md" className="flex flex-col gap-0 p-0 sm:max-w-lg">
-          <SheetHeader className="px-6 py-4 border-b border-border/80">
-            <div className="flex items-center gap-2.5">
-              <div className="size-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center shrink-0">
-                <UserPlus className="size-4 text-foreground" />
-              </div>
-              <div>
-                <SheetTitle className="text-sm font-semibold text-foreground">
-                  {editingUserId ? "Edit Team Member" : "New Team Member"}
-                </SheetTitle>
-                <SheetDescription className="text-xs text-muted-foreground mt-0.5">
-                  {editingUserId
-                    ? "Update team member details and assigned workspace roles."
-                    : "Add a new team member and grant their initial RBAC roles."}
-                </SheetDescription>
-              </div>
-            </div>
-          </SheetHeader>
-
-          <form onSubmit={handleSaveUser} className="flex-1 flex flex-col min-h-0">
-            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="user-fullname" className="text-xs font-medium text-foreground">
-                  Full Name <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="user-fullname"
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  disabled={saving}
-                  placeholder="e.g. Abdelrahman Mostafa"
-                  className="h-9 text-xs"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="user-email" className="text-xs font-medium text-foreground">
-                  Email Address <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="user-email"
-                  type="email"
-                  value={formEmail}
-                  onChange={(e) => setFormEmail(e.target.value)}
-                  disabled={saving}
-                  placeholder="name@company.com"
-                  className="h-9 text-xs"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="user-password" className="text-xs font-medium text-foreground">
-                  {editingUserId ? "New Password (leave empty to keep current)" : "Password"}
-                  {!editingUserId && <span className="text-destructive"> *</span>}
-                </Label>
-                <Input
-                  id="user-password"
-                  type="password"
-                  value={formPassword}
-                  onChange={(e) => setFormPassword(e.target.value)}
-                  disabled={saving}
-                  placeholder="Minimum 8 characters"
-                  className="h-9 text-xs"
-                  required={!editingUserId}
-                  minLength={8}
-                />
-              </div>
-
-              {/* Roles Selection */}
-              <div className="space-y-2 pt-2 border-t border-border/80">
-                <Label className="text-xs font-medium text-foreground">
-                  Assigned Roles <span className="text-destructive">*</span>
-                </Label>
-                <div className="space-y-2">
-                  {availableRoles.map((role) => {
-                    const isChecked = formRoleIds.includes(role.id);
-                    return (
-                      <label
-                        key={role.id}
-                        className="flex items-center justify-between p-2.5 rounded-lg border border-border/80 bg-card hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition-colors cursor-pointer"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <Checkbox
-                            checked={isChecked}
-                            disabled={saving}
-                            onCheckedChange={() => {
-                              setFormRoleIds((prev) =>
-                                isChecked ? prev.filter((id) => id !== role.id) : [...prev, role.id]
-                              );
-                            }}
-                          />
-                          <div className="flex flex-col">
-                            <span className="text-xs font-medium text-foreground capitalize">
-                              {role.name.replace(/_/g, " ")}
-                            </span>
-                            {role.description && (
-                              <span className="text-[10px] text-muted-foreground line-clamp-1">
-                                {role.description}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        {role.is_protected ? (
-                          <Badge variant="secondary" className="gap-1 text-[10px] h-5 font-normal">
-                            <Lock className="size-2.5" />
-                            System
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="text-[10px] h-5 font-normal">
-                            Custom
-                          </Badge>
-                        )}
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            <SheetFooter className="px-6 py-3 border-t border-border/80 bg-zinc-50/40 dark:bg-zinc-900/40 flex items-center justify-end gap-2 shrink-0">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setUserSheetOpen(false)}
-                disabled={saving}
-                className="h-8 text-xs font-medium"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={saving || formRoleIds.length === 0}
-                className="h-8 text-xs font-medium bg-zinc-900 text-zinc-50 hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
-              >
-                {saving && <DotmSquare4 size={14} className="mr-1.5" />}
-                {editingUserId ? "Save Changes" : "Create Member"}
-              </Button>
-            </SheetFooter>
-          </form>
-        </SheetContent>
-      </Sheet>
+      <UserFormSheet
+        open={userSheetOpen}
+        onOpenChange={setUserSheetOpen}
+        editingUserId={editingUserId}
+        values={{
+          name: formName,
+          email: formEmail,
+          password: formPassword,
+          roleIds: formRoleIds,
+        }}
+        onValuesChange={handleFormValuesChange}
+        roles={availableRoles}
+        saving={saving}
+        onSubmit={handleSaveUser}
+      />
 
       {/* Delete User Confirmation Dialog */}
       <ConfirmDialog
